@@ -3634,8 +3634,7 @@ function openUserModal(id){
   const body = `
     <div class="formGrid">
       <div class="field"><label>Nama</label><input id="fUserName" value="${u.name||""}"></div>
-      <div class="field"><label>Email</label><input id="fUserEmail" value="${u.email||""}" ${id?"disabled":""}></div>
-      ${id?"":`<div class="field full"><label>Password Awal</label><input type="password" id="fUserPass" placeholder="Minimal 6 karakter"></div>`}
+      <div class="field"><label>Email</label><input id="fUserEmail" type="email" placeholder="nama@email.com" value="${u.email||""}" ${id?"disabled":""}></div>
       <div class="field"><label>Role</label>
         <select id="fUserRole"><option value="kasir" ${u.role==='kasir'?"selected":""}>Kasir</option><option value="admin" ${u.role==='admin'?"selected":""}>Admin/Owner</option></select>
       </div>
@@ -3644,11 +3643,13 @@ function openUserModal(id){
       </div>
       <div class="field full"><div class="toggleRow"><span style="font-size:13px;">Izin memberi diskon</span><div class="switch ${u.allowDiscount?"on":""}" id="fUserDiscSwitch" onclick="this.classList.toggle('on')"><div class="dot"></div></div></div></div>
     </div>
-    ${id?`<div style="font-size:11.5px;color:var(--cream-faint);margin-top:6px;">Untuk mengubah password, gunakan menu "Lupa Password" di halaman login atau kelola langsung via Firebase Console.</div>`:""}`;
-  openModal(id?"Edit Pengguna":"Tambah Pengguna", body, [
-    {label:"Batal", cls:"btn-ghost", onclick:"closeModal()"},
-    {label:"Simpan", cls:"btn-primary", onclick:"saveUser()"}
-  ]);
+    ${id
+      ?`<div style="font-size:11.5px;color:var(--cream-faint);margin-top:6px;">Pengguna lupa password? Klik "Kirim Reset Password" untuk mengirim tautan reset ke email pengguna.</div>`
+      :`<div style="font-size:11.5px;color:var(--cream-faint);margin-top:6px;">📧 Setelah disimpan, pengguna akan menerima email berisi tautan untuk membuat password sendiri. Setelah password dibuat, pengguna diarahkan ke halaman Login.</div>`}`;
+  const btns = [{label:"Batal", cls:"btn-ghost", onclick:"closeModal()"}];
+  if(id) btns.push({label:"📧 Kirim Reset Password", cls:"btn-ghost", onclick:"resendUserReset()"});
+  btns.push({label:"Simpan", cls:"btn-primary", onclick:"saveUser()"});
+  openModal(id?"Edit Pengguna":"Tambah Pengguna", body, btns);
 }
 function saveUser(){
   const name = document.getElementById("fUserName").value.trim();
@@ -3664,16 +3665,57 @@ function saveUser(){
     });
     return;
   }
-  const pass = document.getElementById("fUserPass").value;
-  if(!pass || pass.length<6){ toast("Password minimal 6 karakter.", "err"); return; }
-  secondaryAuth.createUserWithEmailAndPassword(email, pass).then(cred=>{
-    const uid = cred.user.uid;
-    return db.ref("users/"+uid).set({ name, email, role, allowDiscount, active, createdAt: Date.now() }).then(()=>{
-      secondaryAuth.signOut();
-      toast("Pengguna baru berhasil dibuat.", "ok"); closeModal();
-      logActivity("tambah_user", email);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Format email tidak valid.", "err"); return; }
+  const btn = document.querySelector(".modalFoot .btn-primary");
+  if(btn){ btn.disabled = true; btn.textContent = "Memproses..."; }
+  const enableBtn = ()=>{ if(btn){ btn.disabled = false; btn.textContent = "Simpan"; } };
+  // Password acak sementara (tidak pernah ditampilkan). Pengguna membuat password sendiri lewat email.
+  const tmp = genTempPassword();
+  let newUid = null;
+  secondaryAuth.createUserWithEmailAndPassword(email, tmp).then(cred=>{
+    newUid = cred.user.uid;
+    return db.ref("users/"+newUid).set({ name, email, role, allowDiscount, active, createdAt: Date.now() });
+  }).then(()=>{
+    logActivity("tambah_user", email);
+    return sendUserResetEmail(email).then(()=>{
+      toast("Pengguna dibuat. Email reset password terkirim ke "+email+".", "ok");
+    }).catch(err=>{
+      toast("Pengguna dibuat, tetapi email gagal dikirim ("+(err.code||err.message)+"). Buka Edit lalu klik Kirim Reset Password.", "err");
     });
-  }).catch(err=> toast("Gagal membuat akun: "+err.message, "err"));
+  }).then(()=>{
+    secondaryAuth.signOut();
+    closeModal();
+  }).catch(err=>{
+    secondaryAuth.signOut();
+    enableBtn();
+    const msg = err.code==="auth/email-already-in-use" ? "Email sudah terdaftar." : (err.message||err.code);
+    toast("Gagal membuat akun: "+msg, "err");
+  });
+}
+
+/* Password acak sementara untuk akun baru */
+function genTempPassword(){
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+  const arr = new Uint32Array(24);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, n=>chars[n % chars.length]).join("");
+}
+
+/* Kirim email reset password; setelah reset, tombol "Lanjutkan" mengarah ke halaman Login */
+function sendUserResetEmail(email){
+  secondaryAuth.languageCode = "id";
+  const opts = /^https?:/.test(location.protocol) ? { url: location.origin + location.pathname, handleCodeInApp: false } : undefined;
+  return opts ? secondaryAuth.sendPasswordResetEmail(email, opts) : secondaryAuth.sendPasswordResetEmail(email);
+}
+
+/* Kirim ulang email reset dari modal Edit Pengguna */
+function resendUserReset(){
+  const u = users[editingUserId];
+  if(!u || !u.email){ toast("Email pengguna tidak ditemukan.", "err"); return; }
+  sendUserResetEmail(u.email).then(()=>{
+    toast("Email reset password dikirim ke "+u.email+".", "ok");
+    logActivity("reset_password_user", u.email);
+  }).catch(err=> toast("Gagal mengirim email: "+(err.code||err.message), "err"));
 }
 
 /* =========================================================
