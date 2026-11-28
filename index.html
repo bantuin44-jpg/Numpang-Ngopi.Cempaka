@@ -3704,8 +3704,16 @@ function genTempPassword(){
 /* Kirim email reset password; setelah reset, tombol "Lanjutkan" mengarah ke halaman Login */
 function sendUserResetEmail(email){
   secondaryAuth.languageCode = "id";
-  const opts = /^https?:/.test(location.protocol) ? { url: location.origin + location.pathname, handleCodeInApp: false } : undefined;
-  return opts ? secondaryAuth.sendPasswordResetEmail(email, opts) : secondaryAuth.sendPasswordResetEmail(email);
+  if(!/^https?:/.test(location.protocol)) return secondaryAuth.sendPasswordResetEmail(email);
+  const opts = { url: location.origin + location.pathname, handleCodeInApp: false };
+  return secondaryAuth.sendPasswordResetEmail(email, opts).catch(err=>{
+    // Domain belum masuk "Authorized domains" Firebase -> kirim tanpa tautan balik ke Login
+    if(err && (err.code==="auth/unauthorized-continue-uri" || err.code==="auth/invalid-continue-uri" || err.code==="auth/missing-continue-uri")){
+      console.warn("Domain "+location.hostname+" belum ada di Firebase Authorized domains. Email dikirim tanpa redirect ke Login.");
+      return secondaryAuth.sendPasswordResetEmail(email).then(()=>{ toast("Email terkirim, tapi tombol 'Lanjutkan ke Login' belum aktif: tambahkan domain "+location.hostname+" di Firebase Authorized domains.", "err"); });
+    }
+    throw err;
+  });
 }
 
 /* Kirim ulang email reset dari modal Edit Pengguna */
@@ -3715,7 +3723,7 @@ function resendUserReset(){
   sendUserResetEmail(u.email).then(()=>{
     toast("Email reset password dikirim ke "+u.email+".", "ok");
     logActivity("reset_password_user", u.email);
-  }).catch(err=> toast("Gagal mengirim email: "+(err.code||err.message), "err"));
+  }).catch(err=> toast("Gagal mengirim email: "+(err.code||err.message)+(err.code==="auth/user-not-found"?" (akun tidak ada di Firebase Auth)":""), "err"));
 }
 
 /* =========================================================
