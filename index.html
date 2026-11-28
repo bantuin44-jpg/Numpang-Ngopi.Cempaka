@@ -3702,18 +3702,20 @@ function genTempPassword(){
 }
 
 /* Kirim email reset password; setelah reset, tombol "Lanjutkan" mengarah ke halaman Login */
+/* Domain yang SUDAH didaftarkan di Firebase Console > Authentication > Settings > Authorized domains.
+   Tombol "Lanjutkan ke Login" di email reset hanya dipasang jika domain halaman ini ada di daftar.
+   Setelah menambahkan domain baru di Firebase, tambahkan juga di sini. */
+const RESET_REDIRECT_HOSTS = ["localhost", "ngop-cem.firebaseapp.com", "ngop-cem.web.app"];
+
 function sendUserResetEmail(email){
   secondaryAuth.languageCode = "id";
-  if(!/^https?:/.test(location.protocol)) return secondaryAuth.sendPasswordResetEmail(email);
-  const opts = { url: location.origin + location.pathname, handleCodeInApp: false };
-  return secondaryAuth.sendPasswordResetEmail(email, opts).catch(err=>{
-    // Domain belum masuk "Authorized domains" Firebase -> kirim tanpa tautan balik ke Login
-    if(err && (err.code==="auth/unauthorized-continue-uri" || err.code==="auth/invalid-continue-uri" || err.code==="auth/missing-continue-uri")){
-      console.warn("Domain "+location.hostname+" belum ada di Firebase Authorized domains. Email dikirim tanpa redirect ke Login.");
-      return secondaryAuth.sendPasswordResetEmail(email).then(()=>{ toast("Email terkirim, tapi tombol 'Lanjutkan ke Login' belum aktif: tambahkan domain "+location.hostname+" di Firebase Authorized domains.", "err"); });
-    }
-    throw err;
-  });
+  const canRedirect = /^https?:/.test(location.protocol) && RESET_REDIRECT_HOSTS.includes(location.hostname);
+  if(!canRedirect) return secondaryAuth.sendPasswordResetEmail(email);
+  return secondaryAuth.sendPasswordResetEmail(email, { url: location.origin + location.pathname, handleCodeInApp: false })
+    .catch(err=>{
+      if(err && /continue-uri/.test(err.code||"")) return secondaryAuth.sendPasswordResetEmail(email);
+      throw err;
+    });
 }
 
 /* Kirim ulang email reset dari modal Edit Pengguna */
