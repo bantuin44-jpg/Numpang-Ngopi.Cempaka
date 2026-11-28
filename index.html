@@ -580,6 +580,52 @@ body.theme-dark #view-dashboard{
   #reportPrintArea th{background:#f3e8dc !important;font-weight:700;text-transform:none;letter-spacing:0;}
   #reportPrintArea tbody tr:nth-child(even) td{background:#faf6f1 !important;}
 }
+/* =========================================================
+   V2 — BUKU RESEP & LAPORAN BULANAN
+========================================================= */
+.field textarea{width:100%;background:var(--surface-2);border:1px solid var(--line);color:var(--cream);padding:10px 12px;border-radius:10px;font-size:13.5px;font-family:var(--font-ui);outline:none;resize:vertical;min-height:90px;}
+.field textarea:focus{border-color:var(--accent);}
+.v2Sel{background:var(--surface-2);border:1px solid var(--line);color:var(--cream);padding:9px 12px;border-radius:9px;font-size:13px;}
+.recipeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}
+.recipeCard{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--radius);padding:16px 16px 14px;cursor:pointer;transition:transform .15s,box-shadow .15s;}
+.recipeCard:hover{transform:translateY(-2px);box-shadow:var(--shadow);}
+.recipeCard h4{font-family:var(--font-display);font-size:17px;margin:10px 0 4px;color:var(--cream);}
+.rcTop{display:flex;justify-content:space-between;align-items:center;}
+.rcCat{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:20px;background:rgba(224,138,30,.15);color:var(--accent-2);}
+.rcLock{font-size:13px;opacity:.55;}
+.rcMeta{font-size:12px;color:var(--cream-faint);margin-bottom:12px;}
+.rcNums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px dashed var(--line-strong);padding-top:10px;}
+.rcNums small{display:block;font-size:10px;color:var(--cream-faint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;}
+.rcNums b{font-family:var(--font-mono);font-size:12.5px;color:var(--cream);}
+.rcNums b.good{color:var(--success);} .rcNums b.warn{color:var(--danger);}
+.ingRow{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr auto;gap:6px;margin-bottom:6px;align-items:center;}
+.ingRow input,.ingRow select{background:var(--surface-2);border:1px solid var(--line);color:var(--cream);padding:9px 10px;border-radius:8px;font-size:13.5px;min-width:0;width:100%;outline:none;}
+.ingHead{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr auto;gap:6px;font-size:10.5px;color:var(--cream-faint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;}
+.ingHead span:last-child{width:34px;}
+@media(max-width:560px){
+  .ingHead{display:none;}
+  .ingRow{grid-template-columns:1fr 1fr 1fr auto;}
+  .ingRow .ingName{grid-column:1/-1;}
+  .ingRow .ingCost{grid-column:1/3;}
+}
+.hppBox{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px;}
+.hppBox div{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;}
+.hppBox small{display:block;font-size:10px;color:var(--cream-faint);text-transform:uppercase;letter-spacing:.05em;}
+.hppBox b{font-family:var(--font-mono);font-size:14px;color:var(--cream);}
+.rvSecTitle{font-family:var(--font-display);font-size:15px;margin:18px 0 8px;color:var(--accent-2);}
+.rvTable{width:100%;border-collapse:collapse;font-size:13px;}
+.rvTable th{text-align:left;font-size:10.5px;color:var(--cream-faint);text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line-strong);}
+.rvTable td{padding:7px 8px;border-bottom:1px solid var(--line);color:var(--cream);}
+.rvTable tfoot td{font-weight:700;border-bottom:0;}
+.stepList{margin:0;padding-left:20px;font-size:13.5px;line-height:1.6;color:var(--cream);}
+.stepList li{margin-bottom:6px;}
+.rvNote{background:var(--surface-2);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--cream-dim);white-space:pre-wrap;}
+.rvSecret{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#fff;background:var(--terracotta);padding:3px 9px;border-radius:20px;}
+.insightList{margin:0;padding-left:18px;font-size:13.5px;line-height:1.65;color:var(--cream);}
+.insightList li{margin-bottom:4px;}
+.bulWarn{margin-top:10px;font-size:12.5px;color:var(--danger);background:var(--danger-bg);border-radius:8px;padding:8px 12px;}
+.bulFoot{font-size:11.5px;color:var(--cream-faint);margin-top:8px;}
+
 </style>
 </head>
 <body>
@@ -610,7 +656,7 @@ body.theme-dark #view-dashboard{
       <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
     </div>
     <button class="btn btn-primary" id="btnLogin" onclick="doLogin()">Masuk</button>
-    <div class="loginFoot">Sistem Kasir &amp; Laporan Internal · v1.1</div>
+    <div class="loginFoot">Sistem Kasir &amp; Laporan Internal · v2.0</div>
   </div>
 </div>
 
@@ -990,6 +1036,65 @@ body.theme-dark #view-dashboard{
           <tbody id="lapBayarBody"></tbody></table></div></div></div>
       </div>
 
+      <!-- ===== BUKU RESEP (ADMIN) — V2 ===== -->
+      <div id="view-resep" class="viewpane hidden">
+        <div class="grid g4" style="margin-bottom:16px;">
+          <div class="card statCard sc-color sc1"><div class="ic">📖</div><div class="lbl">Total Resep</div><div class="val" id="resTotal">0</div></div>
+          <div class="card statCard sc-color sc2"><div class="ic">🔗</div><div class="lbl">Tertaut ke Menu</div><div class="val" id="resLinked">0</div></div>
+          <div class="card statCard sc-color sc3"><div class="ic">📈</div><div class="lbl">Rata-rata Margin</div><div class="val" id="resMargin">-</div></div>
+          <div class="card statCard sc-color sc4"><div class="ic">⚠️</div><div class="lbl">Menu Belum Punya Resep</div><div class="val" id="resMissing">0</div></div>
+        </div>
+        <div class="toolbar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div class="searchbox"><span class="ic">🔎</span><input id="resepSearch" placeholder="Cari resep / bahan..." oninput="dbRenderResep()"></div>
+            <select id="resepCatFilter" class="v2Sel" onchange="renderResep()"></select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" onclick="downloadBukuResepPDF()">📄 PDF Buku Resep</button>
+            <button class="btn btn-primary btn-sm" onclick="openResepForm()">+ Tambah Resep</button>
+          </div>
+        </div>
+        <div class="recipeGrid" id="resepGrid"></div>
+      </div>
+
+      <!-- ===== LAPORAN BULANAN (ADMIN) — V2 ===== -->
+      <div id="view-bulanan" class="viewpane hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="toolbar" style="margin-bottom:0;">
+            <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-sm" onclick="shiftBulan(-1)" title="Bulan sebelumnya">◀</button>
+              <div><label style="font-size:11.5px;color:var(--cream-faint);display:block;margin-bottom:4px;">Bulan laporan</label><input type="month" id="bulMonth" class="mono v2Sel" onchange="onBulanChange()"></div>
+              <button class="btn btn-ghost btn-sm" onclick="shiftBulan(1)" title="Bulan berikutnya">▶</button>
+              <button class="btn btn-ghost btn-sm" onclick="setBulanNow()">Bulan Ini</button>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="downloadLaporanBulananPDF()">📄 Unduh PDF Management</button>
+          </div>
+        </div>
+        <div class="grid g4" id="bulKpi" style="margin-bottom:16px;"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <h3 style="margin-top:0;font-family:var(--font-display);">Ringkasan Otomatis</h3>
+          <ul class="insightList" id="bulInsight"></ul>
+          <div id="bulWarn"></div>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <h3 style="margin-top:0;font-family:var(--font-display);">Omzet Harian</h3>
+          <div class="chartBox" style="height:260px;"><canvas id="chartBulanan"></canvas></div>
+        </div>
+        <div class="grid g2" style="margin-bottom:16px;align-items:start;">
+          <div class="card"><h3 style="margin-top:0;font-family:var(--font-display);">Rekap Mingguan</h3>
+            <div class="tblwrap"><table><thead><tr><th>Minggu</th><th>Trx</th><th>Cup</th><th>Omzet</th></tr></thead><tbody id="bulWeekBody"></tbody></table></div></div>
+          <div class="card"><h3 style="margin-top:0;font-family:var(--font-display);">10 Produk Teratas</h3>
+            <div class="tblwrap"><table><thead><tr><th>Produk</th><th>Qty</th><th>Omzet</th><th>Laba</th></tr></thead><tbody id="bulProdBody"></tbody></table></div></div>
+        </div>
+        <div class="card">
+          <div class="toolbar" style="margin-bottom:10px;">
+            <div><h3 style="margin:0;font-family:var(--font-display);">Biaya Operasional</h3><div style="font-size:12px;color:var(--cream-faint);margin-top:2px;">Gaji, sewa, listrik, dll. Dipakai untuk menghitung laba bersih di PDF.</div></div>
+            <button class="btn btn-primary btn-sm" onclick="openExpenseModal()">+ Tambah Biaya</button>
+          </div>
+          <div class="tblwrap"><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Jumlah</th><th></th></tr></thead><tbody id="bulExpBody"></tbody><tfoot id="bulExpFoot"></tfoot></table></div>
+        </div>
+      </div>
+
       <!-- ===== PENGGUNA (ADMIN) ===== -->
       <div id="view-users" class="viewpane hidden">
         <div class="toolbar"><div></div><button class="btn btn-primary btn-sm" onclick="openUserModal()">+ Tambah Kasir/Admin</button></div>
@@ -1113,7 +1218,7 @@ function isCupItem(i){
   }
   return DRINK_RX.test(i.name||"") && !FOOD_RX.test(i.name||"");
 }
-function fmtRp(n){ n = Math.round(n||0); return "Rp" + n.toLocaleString("id-ID"); }
+function fmtRp(n){ n = Math.round(n||0); return (n<0?"-":"") + "Rp" + Math.abs(n).toLocaleString("id-ID"); }
 
 /* =========================================================
    THEME (Mode Gelap / Mode Terang)
@@ -1268,7 +1373,9 @@ const NAV_ITEMS = [
   {id:"riwayat", label:"Riwayat Transaksi", ic:"🧾", roles:["admin","kasir"]},
   {id:"piutang", label:"Piutang / Tagihan", ic:"📒", roles:["admin","kasir"]},
   {id:"laporan", label:"Laporan", ic:"📈", roles:["admin"]},
+  {id:"bulanan", label:"Laporan Bulanan", ic:"🗓️", roles:["admin"]},
   {id:"menu", label:"Master Menu", ic:"☕", roles:["admin"]},
+  {id:"resep", label:"Buku Resep", ic:"📖", roles:["admin"]},
   {id:"stok", label:"Stok", ic:"📦", roles:["admin"]},
   {id:"users", label:"Pengguna", ic:"👤", roles:["admin"]},
   {id:"settings", label:"Pengaturan", ic:"⚙️", roles:["admin"]},
@@ -1318,6 +1425,8 @@ const VIEW_META = {
   stok:["Stok","Pantau dan kelola stok bahan/produk"],
   users:["Pengguna","Kelola akun admin dan kasir"],
   settings:["Pengaturan","Profil toko dan struk"],
+  bulanan:["Laporan Bulanan","Laporan management per bulan, laba rugi & PDF"],
+  resep:["Buku Resep","Resep rahasia, HPP & margin per menu"],
 };
 function switchView(id){
   currentView = id;
@@ -1337,6 +1446,8 @@ function switchView(id){
   if(id==="users") renderUsersTable();
   if(id==="laporan") runLaporan();
   if(id==="settings") fillSettingsForm();
+  if(id==="bulanan") renderBulanan();
+  if(id==="resep") renderResep();
   document.getElementById("belFloatBtn")?.classList.toggle("hidden", id==="dapur");
 }
 function toggleSidebar(open){
@@ -1363,6 +1474,7 @@ function bindListeners(){
   db.ref("settings").on("value", snap=>{ const s = snap.val(); if(s) settings = {...settings, ...s}; if(currentView==="settings") fillSettingsForm(); if(currentView==="dashboard") renderDashboard(); }, onFirebaseErr("pengaturan toko"));
   bindKitchenListeners();
   initRadioPresenceWatcher();
+  bindV2Listeners();
 }
 
 function logActivity(action, detail){
@@ -3764,6 +3876,713 @@ function openModal(title, bodyHtml, buttons, wide){
     </div>`;
 }
 function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; }
+
+/* =========================================================
+   V2 — SHARED STATE & HELPERS
+========================================================= */
+let recipes = {};
+let monthlyExpenses = {};
+let resepViewId = null, resepViewPortions = 1, editingResepId = null;
+let monthSel = "", chartBulanan = null;
+
+const RECIPE_CATS = ["Kopi","Non-Kopi","Makanan","Snack","Sirup & Base","Topping","Lainnya"];
+const RECIPE_UNITS = ["gr","ml","sdm","sdt","pcs","shot","gelas","porsi","lembar","kg","liter"];
+const EXPENSE_CATS = ["Bahan Baku","Gaji / Upah","Sewa","Listrik & Air","Gas & BBM","Pemasaran","Peralatan","Lain-lain"];
+const BULAN_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const HARI_ID = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+
+const xe = x => String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toArr = x => Array.isArray(x) ? x.filter(v=>v!=null) : Object.values(x||{});
+const fmtQty = n => (Number(n)||0).toLocaleString("id-ID",{maximumFractionDigits:2});
+const fmtPct = (n,sign) => (sign && n>0 ? "+" : "") + (Number(n)||0).toFixed(1).replace(".",",") + "%";
+const shortRp = v => v>=1e6 ? (v/1e6).toFixed(v>=1e7?0:1).replace(".",",")+"jt" : v>=1e3 ? Math.round(v/1e3)+"rb" : String(Math.round(v));
+const dbRenderResep = debounced(()=>renderResep(), 200);
+
+function bindV2Listeners(){
+  if(!currentUser || currentUser.role!=="admin") return; // data V2 hanya untuk admin (sesuai Rules)
+  db.ref("recipes").on("value", snap=>{ recipes = snap.val()||{}; sched("resep",()=>{ if(currentView==="resep") renderResep(); if(currentView==="bulanan") renderBulanan(); }); }, onFirebaseErr("resep"));
+  db.ref("monthly_expenses").on("value", snap=>{ monthlyExpenses = snap.val()||{}; sched("expn",()=>{ if(currentView==="bulanan") renderBulanan(); }); }, onFirebaseErr("biaya operasional"));
+}
+
+/* =========================================================
+   V2 — BUKU RESEP
+========================================================= */
+function recipeHpp(r){ return toArr(r.ingredients).reduce((s,i)=>s+(Number(i.cost)||0),0); }
+function recipeHppPerPortion(r){ return recipeHpp(r)/(Number(r.yield)||1); }
+function recipeByProduct(pid){ if(!pid) return null; const e = Object.values(recipes).find(r=>r.productId===pid); return e||null; }
+// Harga modal per unit: prioritas = harga modal di Master Menu, lalu HPP dari resep
+function unitCostOf(pid){
+  const p = products[pid];
+  if(p && Number(p.cost)>0) return Number(p.cost);
+  const r = recipeByProduct(pid);
+  if(r){ const c = recipeHppPerPortion(r); if(c>0) return c; }
+  return null;
+}
+function resepMargin(r){
+  const p = r.productId ? products[r.productId] : null;
+  if(!p || !Number(p.price)) return null;
+  return (Number(p.price)-recipeHppPerPortion(r))/Number(p.price)*100;
+}
+
+function renderResep(){
+  const grid = document.getElementById("resepGrid"); if(!grid) return;
+  // filter kategori
+  const sel = document.getElementById("resepCatFilter");
+  if(sel){
+    const cur = sel.value || "all";
+    const used = [...new Set([...RECIPE_CATS, ...Object.values(recipes).map(r=>r.category).filter(Boolean)])];
+    sel.innerHTML = `<option value="all">Semua Kategori</option>` + used.map(c=>`<option value="${xe(c)}">${xe(c)}</option>`).join("");
+    sel.value = used.includes(cur) ? cur : "all";
+  }
+  const catF = sel ? sel.value : "all";
+  const q = (document.getElementById("resepSearch")?.value||"").toLowerCase().trim();
+  const all = Object.entries(recipes).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||""));
+
+  // statistik
+  const linked = all.filter(([,r])=>r.productId && products[r.productId]);
+  const margins = all.map(([,r])=>resepMargin(r)).filter(m=>m!=null);
+  const withRecipe = new Set(all.map(([,r])=>r.productId).filter(Boolean));
+  const missing = Object.entries(products).filter(([id,p])=>p.active!==false && !withRecipe.has(id)).length;
+  document.getElementById("resTotal").textContent = all.length;
+  document.getElementById("resLinked").textContent = linked.length;
+  document.getElementById("resMargin").textContent = margins.length ? fmtPct(margins.reduce((a,b)=>a+b,0)/margins.length) : "-";
+  document.getElementById("resMissing").textContent = missing;
+
+  const list = all.filter(([,r])=>{
+    if(catF!=="all" && r.category!==catF) return false;
+    if(!q) return true;
+    const hay = ((r.name||"")+" "+(r.category||"")+" "+toArr(r.ingredients).map(i=>i.name).join(" ")).toLowerCase();
+    return hay.includes(q);
+  });
+  if(list.length===0){
+    grid.innerHTML = `<div class="emptystate" style="grid-column:1/-1;"><div class="ic">📖</div>${all.length?"Tidak ada resep yang cocok.":"Belum ada resep. Klik \"+ Tambah Resep\" untuk menyimpan resep rahasia pertama."}</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(([id,r])=>{
+    const p = r.productId ? products[r.productId] : null;
+    const hpp = recipeHppPerPortion(r), m = resepMargin(r);
+    return `<div class="recipeCard" onclick="openResepView('${id}')">
+      <div class="rcTop"><span class="rcCat">${xe(r.category||"Lainnya")}</span><span class="rcLock" title="Rahasia — hanya admin">🔒</span></div>
+      <h4>${xe(r.name)}</h4>
+      <div class="rcMeta">${xe(fmtQty(r.yield||1))} ${xe(r.yieldUnit||"porsi")} · ${toArr(r.ingredients).length} bahan${p?" · "+xe(p.name):""}</div>
+      <div class="rcNums">
+        <div><small>HPP/porsi</small><b>${fmtRp(hpp)}</b></div>
+        <div><small>Harga jual</small><b>${p?fmtRp(p.price):"-"}</b></div>
+        <div><small>Margin</small><b class="${m==null?"":m>=50?"good":m<30?"warn":""}">${m==null?"-":fmtPct(m)}</b></div>
+      </div></div>`;
+  }).join("");
+}
+
+/* ---------- Detail resep ---------- */
+function resepViewHtml(id){
+  const r = recipes[id]; if(!r) return "";
+  const y = Number(r.yield)||1, portions = Number(resepViewPortions)>0 ? Number(resepViewPortions) : y, m = portions/y;
+  const ings = toArr(r.ingredients), steps = toArr(r.steps);
+  const total = recipeHpp(r)*m, per = total/portions;
+  const p = r.productId ? products[r.productId] : null, mg = resepMargin(r);
+  return `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+      <span class="rvSecret">🔒 RAHASIA</span><span class="rcCat">${xe(r.category||"Lainnya")}</span>
+      ${p?`<span style="font-size:12.5px;color:var(--cream-dim);">Menu: <b>${xe(p.name)}</b> (${fmtRp(p.price)})</span>`:""}
+    </div>
+    ${r.photoUrl?`<div style="height:150px;border-radius:12px;background:url('${xe(r.photoUrl)}') center/cover;margin-bottom:12px;"></div>`:""}
+    <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+      <label style="margin:0;white-space:nowrap;">Hitung untuk</label>
+      <input type="number" id="rvPortions" min="0.5" step="any" value="${xe(portions)}" style="max-width:100px;" onchange="setResepPortions('${id}',this.value)">
+      <span style="font-size:13px;color:var(--cream-dim);">${xe(r.yieldUnit||"porsi")} <span style="color:var(--cream-faint);">(resep dasar: ${xe(fmtQty(y))})</span></span>
+    </div>
+    <div class="rvSecTitle" style="margin-top:10px;">Bahan-bahan</div>
+    <table class="rvTable"><thead><tr><th>Bahan</th><th>Jumlah</th><th style="text-align:right;">Biaya</th></tr></thead>
+      <tbody>${ings.map(i=>`<tr><td>${xe(i.name)}</td><td class="mono">${fmtQty((Number(i.qty)||0)*m)} ${xe(i.unit||"")}</td><td class="mono" style="text-align:right;">${fmtRp((Number(i.cost)||0)*m)}</td></tr>`).join("")||`<tr><td colspan="3" style="color:var(--cream-faint);">Belum ada bahan.</td></tr>`}</tbody>
+      <tfoot><tr><td colspan="2">Total HPP</td><td class="mono" style="text-align:right;">${fmtRp(total)}</td></tr></tfoot></table>
+    <div class="hppBox">
+      <div><small>HPP / ${xe(r.yieldUnit||"porsi")}</small><b>${fmtRp(per)}</b></div>
+      <div><small>Harga jual</small><b>${p?fmtRp(p.price):"-"}</b></div>
+      <div><small>Laba / ${xe(r.yieldUnit||"porsi")}</small><b>${p?fmtRp(Number(p.price)-per):"-"}</b></div>
+      <div><small>Margin</small><b>${mg==null?"-":fmtPct(mg)}</b></div>
+    </div>
+    <div class="rvSecTitle">Langkah Pembuatan</div>
+    ${steps.length?`<ol class="stepList">${steps.map(s=>`<li>${xe(s)}</li>`).join("")}</ol>`:`<div style="color:var(--cream-faint);font-size:13px;">Belum ada langkah.</div>`}
+    ${r.notes?`<div class="rvSecTitle">Catatan / Tips</div><div class="rvNote">${xe(r.notes)}</div>`:""}
+    <div style="font-size:11px;color:var(--cream-faint);margin-top:14px;">Terakhir diubah ${r.updatedAt?new Date(r.updatedAt).toLocaleString("id-ID"):"-"}${r.updatedBy?" oleh "+xe(r.updatedBy):""}</div>`;
+}
+function openResepView(id){
+  const r = recipes[id]; if(!r) return;
+  resepViewId = id; resepViewPortions = Number(r.yield)||1;
+  const btns = [
+    {label:"Hapus", cls:"btn-danger", onclick:`deleteResep('${id}')`},
+    {label:"📄 PDF", cls:"btn-ghost", onclick:`downloadResepPDF('${id}')`},
+  ];
+  if(r.productId && products[r.productId]) btns.push({label:"Jadikan Harga Modal", cls:"btn-ghost", onclick:`applyResepHpp('${id}')`});
+  btns.push({label:"Edit", cls:"btn-primary", onclick:`openResepForm('${id}')`});
+  openModal("📖 "+xe(r.name), resepViewHtml(id), btns, true);
+}
+function setResepPortions(id, v){
+  resepViewPortions = Number(v)>0 ? Number(v) : (Number(recipes[id]?.yield)||1);
+  const body = document.querySelector("#modalRoot .modalBody");
+  if(body) body.innerHTML = resepViewHtml(id);
+}
+function applyResepHpp(id){
+  const r = recipes[id]; if(!r || !r.productId || !products[r.productId]) return;
+  const hpp = Math.round(recipeHppPerPortion(r));
+  if(!confirm(`Jadikan ${fmtRp(hpp)} sebagai Harga Modal untuk menu "${products[r.productId].name}"?`)) return;
+  db.ref("products/"+r.productId+"/cost").set(hpp).then(()=>{ toast("Harga modal menu diperbarui.", "ok"); logActivity("hpp_dari_resep", products[r.productId].name); });
+}
+function deleteResep(id){
+  const r = recipes[id]; if(!r) return;
+  if(!confirm(`Hapus resep "${r.name}"? Tindakan tidak dapat dibatalkan.`)) return;
+  db.ref("recipes/"+id).remove().then(()=>{ closeModal(); toast("Resep dihapus.", "ok"); logActivity("hapus_resep", r.name); });
+}
+
+/* ---------- Form tambah / edit ---------- */
+function ingRowHtml(g){
+  g = g||{};
+  const units = RECIPE_UNITS.includes(g.unit) || !g.unit ? RECIPE_UNITS : [...RECIPE_UNITS, g.unit];
+  return `<div class="ingRow">
+    <input class="ingName" placeholder="Nama bahan" value="${xe(g.name||"")}">
+    <input class="ingQty" type="number" step="any" min="0" placeholder="Jumlah" value="${g.qty!=null?xe(g.qty):""}">
+    <select class="ingUnit">${units.map(u=>`<option ${g.unit===u?"selected":""}>${xe(u)}</option>`).join("")}</select>
+    <input class="ingCost" type="number" min="0" placeholder="Biaya (Rp)" value="${g.cost!=null?xe(g.cost):""}">
+    <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.ingRow').remove();updateResepFormHpp()">✕</button>
+  </div>`;
+}
+function addIngRow(){ document.getElementById("fRIngs").insertAdjacentHTML("beforeend", ingRowHtml()); }
+function openResepForm(id){
+  editingResepId = id||null;
+  const r = id ? recipes[id] : { name:"", category:"Kopi", productId:"", yield:1, yieldUnit:"porsi", photoUrl:"", ingredients:[{}], steps:[], notes:"" };
+  const cats = RECIPE_CATS.includes(r.category)||!r.category ? RECIPE_CATS : [...RECIPE_CATS, r.category];
+  const prodOpts = `<option value="">— tidak ditautkan —</option>` + Object.entries(products).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||"")).map(([pid,p])=>`<option value="${pid}" ${r.productId===pid?"selected":""}>${xe(p.name)} (${fmtRp(p.price)})</option>`).join("");
+  const ings = toArr(r.ingredients); if(!ings.length) ings.push({});
+  const body = `
+    <div class="formGrid" oninput="updateResepFormHpp()" onchange="updateResepFormHpp()">
+      <div class="field full"><label>Nama Resep</label><input id="fRName" value="${xe(r.name||"")}" placeholder="mis. Es Kopi Susu Numpang"></div>
+      <div class="field"><label>Kategori</label><select id="fRCat">${cats.map(c=>`<option ${r.category===c?"selected":""}>${xe(c)}</option>`).join("")}</select></div>
+      <div class="field"><label>Tautkan ke Menu (opsional)</label><select id="fRProd">${prodOpts}</select></div>
+      <div class="field"><label>Hasil Resep (jumlah)</label><input type="number" id="fRYield" min="0.5" step="any" value="${xe(r.yield||1)}"></div>
+      <div class="field"><label>Satuan Hasil</label><input id="fRYieldUnit" value="${xe(r.yieldUnit||"porsi")}" placeholder="porsi / cup / liter"></div>
+      <div class="field full"><label>URL Foto (opsional)</label><input id="fRPhoto" value="${xe(r.photoUrl||"")}" placeholder="https://..."></div>
+      <div class="field full">
+        <label>Bahan-bahan (biaya = total harga bahan untuk jumlah tersebut)</label>
+        <div class="ingHead"><span>Bahan</span><span>Jumlah</span><span>Satuan</span><span>Biaya (Rp)</span><span></span></div>
+        <div id="fRIngs">${ings.map(ingRowHtml).join("")}</div>
+        <button type="button" class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick="addIngRow()">+ Tambah Bahan</button>
+        <div class="hppBox" id="fRHppBox"></div>
+      </div>
+      <div class="field full"><label>Langkah Pembuatan (satu langkah per baris)</label><textarea id="fRSteps" rows="5" placeholder="Tuang 18 gr kopi ke portafilter&#10;Ekstraksi 25-30 detik&#10;...">${xe(toArr(r.steps).join("\n"))}</textarea></div>
+      <div class="field full"><label>Catatan / Tips Rahasia (opsional)</label><textarea id="fRNotes" rows="3">${xe(r.notes||"")}</textarea></div>
+    </div>
+    <div style="font-size:11.5px;color:var(--cream-faint);">🔒 Resep hanya bisa dibaca akun Admin/Owner (diatur lewat Firebase Rules).</div>`;
+  openModal(id?"Edit Resep":"Tambah Resep", body, [
+    {label:"Batal", cls:"btn-ghost", onclick: id ? `openResepView('${id}')` : "closeModal()"},
+    {label:"Simpan Resep", cls:"btn-primary", onclick:"saveResep()"}
+  ], true);
+  updateResepFormHpp();
+}
+function readResepIngredients(){
+  return Array.from(document.querySelectorAll("#fRIngs .ingRow")).map(row=>{
+    const name = row.querySelector(".ingName").value.trim();
+    if(!name) return null;
+    return { name, qty: Number(row.querySelector(".ingQty").value)||0, unit: row.querySelector(".ingUnit").value, cost: Math.max(0, Number(row.querySelector(".ingCost").value)||0) };
+  }).filter(Boolean);
+}
+function updateResepFormHpp(){
+  const box = document.getElementById("fRHppBox"); if(!box) return;
+  const total = readResepIngredients().reduce((s,i)=>s+i.cost,0);
+  const y = Number(document.getElementById("fRYield")?.value)||1;
+  const pid = document.getElementById("fRProd")?.value;
+  const p = pid ? products[pid] : null;
+  const per = total/y;
+  const mg = p && Number(p.price) ? (Number(p.price)-per)/Number(p.price)*100 : null;
+  box.innerHTML = `<div><small>Total HPP</small><b>${fmtRp(total)}</b></div><div><small>HPP / porsi</small><b>${fmtRp(per)}</b></div>`
+    + (p ? `<div><small>Harga jual</small><b>${fmtRp(p.price)}</b></div><div><small>Margin</small><b>${fmtPct(mg)}</b></div>` : "");
+}
+function saveResep(){
+  const name = document.getElementById("fRName").value.trim();
+  if(!name){ toast("Nama resep wajib diisi.", "err"); return; }
+  const ingredients = readResepIngredients();
+  if(!ingredients.length){ toast("Isi minimal satu bahan.", "err"); return; }
+  const yieldN = Number(document.getElementById("fRYield").value);
+  if(!(yieldN>0)){ toast("Hasil resep harus lebih dari 0.", "err"); return; }
+  const steps = document.getElementById("fRSteps").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  const old = editingResepId ? recipes[editingResepId] : null;
+  const data = {
+    name, category: document.getElementById("fRCat").value,
+    productId: document.getElementById("fRProd").value || null,
+    yield: yieldN, yieldUnit: document.getElementById("fRYieldUnit").value.trim() || "porsi",
+    photoUrl: document.getElementById("fRPhoto").value.trim() || null,
+    ingredients, steps: steps.length ? steps : null,
+    notes: document.getElementById("fRNotes").value.trim() || null,
+    createdAt: (old && old.createdAt) || Date.now(), createdBy: (old && old.createdBy) || currentUser.name,
+    updatedAt: Date.now(), updatedBy: currentUser.name,
+  };
+  const ref = editingResepId ? db.ref("recipes/"+editingResepId) : db.ref("recipes").push();
+  const newId = ref.key;
+  ref.set(data).then(()=>{
+    toast("Resep disimpan.", "ok"); logActivity("simpan_resep", name);
+    setTimeout(()=>openResepView(newId), 250);
+  }).catch(err=> toast("Gagal menyimpan resep: "+(err.message||err.code)+". Cek Firebase Rules untuk 'recipes'.", "err"));
+}
+
+/* ---------- PDF Resep ---------- */
+function pdfFooterAll(doc, label){
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), pages = doc.getNumberOfPages();
+  for(let i=1;i<=pages;i++){
+    doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(130,130,130);
+    doc.text(pdfTxt(label), 36, H-18);
+    doc.text("Halaman "+i+" / "+pages, W-36, H-18, {align:"right"});
+  }
+}
+function pdfWatermark(doc, text){
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), pages = doc.getNumberOfPages();
+  for(let i=1;i<=pages;i++){
+    doc.setPage(i);
+    try{
+      doc.saveGraphicsState();
+      doc.setGState(new doc.GState({opacity:0.07}));
+      doc.setTextColor(124,45,18); doc.setFont("helvetica","bold"); doc.setFontSize(84);
+      doc.text(text, W/2-150, H/2+130, {angle:38});
+      doc.restoreGraphicsState();
+    }catch(e){ /* watermark opsional */ }
+  }
+}
+function pdfRecipeBody(doc, r, newPage){
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  if(newPage) doc.addPage();
+  doc.setFillColor(124,45,18); doc.rect(0,0,W,76,"F");
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(19);
+  doc.text(pdfTxt(r.name)||"Resep", 36, 36);
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  const p = r.productId ? products[r.productId] : null;
+  doc.text(pdfTxt((r.category||"Lainnya")+"  |  Hasil: "+fmtQty(r.yield||1)+" "+(r.yieldUnit||"porsi")+(p?"  |  Menu: "+p.name:"")), 36, 56);
+  const ings = toArr(r.ingredients), total = recipeHpp(r), per = recipeHppPerPortion(r), mg = resepMargin(r);
+  doc.autoTable({ startY:92, head:[["No","Bahan","Jumlah","Biaya"]],
+    body: ings.map((i,n)=>[String(n+1), pdfTxt(i.name), fmtQty(i.qty)+" "+pdfTxt(i.unit||""), fmtRp(i.cost)]),
+    foot: [["","Total HPP","",fmtRp(total)]], showFoot:"lastPage", theme:"striped", margin:{left:36,right:36},
+    styles:{fontSize:9.5, cellPadding:5, textColor:[30,36,51]}, headStyles:{fillColor:[124,45,18], textColor:255},
+    footStyles:{fillColor:[243,232,220], textColor:[124,45,18], fontStyle:"bold"}, alternateRowStyles:{fillColor:[250,246,241]},
+    columnStyles:{0:{cellWidth:28},2:{halign:"right"},3:{halign:"right"}},
+    didParseCell:d=>{ if((d.section==="head"||d.section==="foot") && (d.column.index===2||d.column.index===3)) d.cell.styles.halign="right"; } });
+  let y = doc.lastAutoTable.finalY + 16;
+  const boxes = [["HPP / "+(r.yieldUnit||"porsi"), fmtRp(per), [37,99,235]], ["Harga Jual", p?fmtRp(p.price):"-", [5,150,105]], ["Laba / "+(r.yieldUnit||"porsi"), p?fmtRp(Number(p.price)-per):"-", [217,119,6]], ["Margin", mg==null?"-":fmtPct(mg), [124,58,237]]];
+  const gap = 8, bw = (W-72-gap*3)/4;
+  if(y > H-90){ doc.addPage(); y = 48; }
+  boxes.forEach((b,i)=>{
+    const x = 36+i*(bw+gap);
+    doc.setFillColor(b[2][0],b[2][1],b[2][2]); doc.roundedRect(x,y,bw,44,6,6,"F");
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.text(pdfTxt(b[0]).toUpperCase(), x+8, y+15);
+    doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.text(pdfTxt(b[1]), x+8, y+35);
+  });
+  y += 66;
+  const writeBlock = (title, lines, numbered)=>{
+    if(!lines.length) return;
+    if(y > H-90){ doc.addPage(); y = 48; }
+    doc.setTextColor(124,45,18); doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.text(title, 36, y); y += 16;
+    doc.setTextColor(30,36,51); doc.setFont("helvetica","normal"); doc.setFontSize(10);
+    lines.forEach((ln,n)=>{
+      const prefix = numbered ? (n+1)+". " : "";
+      const wrapped = doc.splitTextToSize(prefix+pdfTxt(ln), W-72-(numbered?0:0));
+      if(y + wrapped.length*13 > H-50){ doc.addPage(); y = 48; }
+      doc.text(wrapped, 36, y); y += wrapped.length*13 + 4;
+    });
+    y += 8;
+  };
+  writeBlock("Langkah Pembuatan", toArr(r.steps), true);
+  if(r.notes) writeBlock("Catatan / Tips", String(r.notes).split("\n").filter(Boolean), false);
+}
+function jsPdfOrToast(){
+  const J = window.jspdf && window.jspdf.jsPDF;
+  if(!J || !(J.API && J.API.autoTable)){ toast("Library PDF belum termuat. Periksa koneksi internet lalu coba lagi.", "err"); return null; }
+  return J;
+}
+function downloadResepPDF(id){
+  const r = recipes[id]; if(!r) return;
+  const J = jsPdfOrToast(); if(!J) return;
+  try{
+    const doc = new J({unit:"pt", format:"a4"});
+    pdfRecipeBody(doc, r, false);
+    pdfWatermark(doc, "RAHASIA");
+    pdfFooterAll(doc, "RAHASIA - Dokumen internal "+(settings.storeName||"Numpang Ngopi Cempaka"));
+    doc.save("resep-"+(pdfTxt(r.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"resep")+".pdf");
+    toast("PDF resep diunduh.", "ok");
+  }catch(err){ console.error(err); toast("Gagal membuat PDF resep.", "err"); }
+}
+function downloadBukuResepPDF(){
+  const list = Object.entries(recipes).sort((a,b)=>(a[1].category||"").localeCompare(b[1].category||"") || (a[1].name||"").localeCompare(b[1].name||""));
+  if(!list.length){ toast("Belum ada resep.", "err"); return; }
+  const J = jsPdfOrToast(); if(!J) return;
+  try{
+    const doc = new J({unit:"pt", format:"a4"});
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    const store = settings.storeName||"Numpang Ngopi Cempaka";
+    // Sampul
+    doc.setFillColor(124,45,18); doc.rect(0,0,W,H,"F");
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(34); doc.text("BUKU RESEP", W/2, 300, {align:"center"});
+    doc.setFontSize(20); doc.setTextColor(240,190,110); doc.text("RAHASIA", W/2, 332, {align:"center"});
+    doc.setFont("helvetica","normal"); doc.setFontSize(13); doc.setTextColor(255,255,255); doc.text(pdfTxt(store), W/2, 372, {align:"center"});
+    doc.setFontSize(10); doc.text(list.length+" resep  |  Dicetak "+new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}), W/2, 392, {align:"center"});
+    doc.setFontSize(9); doc.setTextColor(240,200,170); doc.text("Dokumen internal - dilarang disebarkan tanpa izin Owner", W/2, H-60, {align:"center"});
+    // Daftar isi
+    doc.addPage();
+    doc.setTextColor(124,45,18); doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.text("Daftar Resep", 36, 52);
+    doc.autoTable({ startY:64, head:[["No","Resep","Kategori","HPP/porsi","Harga Jual","Margin"]],
+      body: list.map(([,r],n)=>{ const p = r.productId?products[r.productId]:null, m = resepMargin(r); return [String(n+1), pdfTxt(r.name), pdfTxt(r.category||"-"), fmtRp(recipeHppPerPortion(r)), p?fmtRp(p.price):"-", m==null?"-":fmtPct(m)]; }),
+      theme:"striped", margin:{left:36,right:36}, styles:{fontSize:9, cellPadding:4, textColor:[30,36,51]}, headStyles:{fillColor:[124,45,18], textColor:255},
+      alternateRowStyles:{fillColor:[250,246,241]}, columnStyles:{0:{cellWidth:26},3:{halign:"right"},4:{halign:"right"},5:{halign:"right"}},
+      didParseCell:d=>{ if(d.section==="head" && d.column.index>=3) d.cell.styles.halign="right"; } });
+    list.forEach(([,r])=> pdfRecipeBody(doc, r, true));
+    // watermark & footer untuk halaman setelah sampul
+    const pages = doc.getNumberOfPages();
+    for(let i=2;i<=pages;i++){
+      doc.setPage(i);
+      try{ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:0.07})); doc.setTextColor(124,45,18); doc.setFont("helvetica","bold"); doc.setFontSize(84); doc.text("RAHASIA", W/2-150, H/2+130, {angle:38}); doc.restoreGraphicsState(); }catch(e){}
+      doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(130,130,130);
+      doc.text("RAHASIA - Dokumen internal "+pdfTxt(store), 36, H-18);
+      doc.text("Halaman "+i+" / "+pages, W-36, H-18, {align:"right"});
+    }
+    doc.save("buku-resep-numpang-ngopi-"+todayStr()+".pdf");
+    toast("PDF Buku Resep diunduh.", "ok");
+  }catch(err){ console.error(err); toast("Gagal membuat PDF Buku Resep.", "err"); }
+}
+
+/* =========================================================
+   V2 — LAPORAN BULANAN (MANAGEMENT) + PDF
+========================================================= */
+function ymKey(d){ return d.getFullYear()+"-"+pad2(d.getMonth()+1); }
+function shiftYm(ym, delta){ const [y,m] = ym.split("-").map(Number); return ymKey(new Date(y, m-1+delta, 1)); }
+function ymLabel(ym){ const [y,m] = ym.split("-").map(Number); return BULAN_ID[m-1]+" "+y; }
+function ymLabelShort(ym){ const [y,m] = ym.split("-").map(Number); return BULAN_ID[m-1].slice(0,3)+" "+y; }
+function daysInMonth(ym){ const [y,m] = ym.split("-").map(Number); return new Date(y, m, 0).getDate(); }
+
+function computeMonthly(ym, noPrev){
+  const dim = daysInMonth(ym);
+  const all = Object.values(allTransactions||{}).filter(t=>t && t.date && t.date.slice(0,7)===ym);
+  const voidList = all.filter(t=>t.status==="void");
+  const valid = all.filter(t=>t.status!=="void");
+  const paid = valid.filter(isLunas);
+  const unpaid = valid.filter(t=>t.payMethod==="Tagihan" && !t.lunas);
+  const M = {
+    ym, label: ymLabel(ym), dim,
+    omzet:0, trx:paid.length, cup:0, cupOmzet:0, food:0, foodOmzet:0, hpp:0, hppQty:0, hppKnownQty:0, discount:0,
+    daily: Array.from({length:dim},()=>({omzet:0,trx:0,cup:0})),
+    dow: Array.from({length:7},()=>({omzet:0,trx:0,days:new Set()})),
+    hours:{}, products:{}, cats:{}, pay:{}, kasir:{}, otype:{dine:{count:0,total:0},take:{count:0,total:0}},
+    voidCount: voidList.length, voidTotal: voidList.reduce((s,t)=>s+(t.total||0),0),
+    piutangTotal: unpaid.reduce((s,t)=>s+(t.total||0),0), piutangCount: unpaid.length, piutang:{},
+  };
+  paid.forEach(t=>{
+    const total = t.total||0, d = Number(t.date.slice(8,10)), dt = new Date(t.date+"T00:00:00"), wd = dt.getDay();
+    M.omzet += total; M.discount += (t.discount||0);
+    const day = M.daily[d-1]; if(day){ day.omzet += total; day.trx++; }
+    M.dow[wd].omzet += total; M.dow[wd].trx++; M.dow[wd].days.add(t.date);
+    const h = new Date(t.timestamp||0).getHours();
+    if(!M.hours[h]) M.hours[h] = {trx:0, omzet:0}; M.hours[h].trx++; M.hours[h].omzet += total;
+    const pm = t.payMethod||"-"; if(!M.pay[pm]) M.pay[pm]={count:0,total:0}; M.pay[pm].count++; M.pay[pm].total += total;
+    const kn = t.kasirName||"-"; if(!M.kasir[kn]) M.kasir[kn]={count:0,total:0,cup:0}; M.kasir[kn].count++; M.kasir[kn].total += total;
+    const ot = t.orderType==="Dine In" ? "dine" : "take"; M.otype[ot].count++; M.otype[ot].total += total;
+    let trxCup = 0;
+    (t.items||[]).forEach(i=>{
+      const qty = i.qty||0, sub = i.subtotal||0, cup = isCupItem(i), cost = unitCostOf(i.productId);
+      if(cup){ M.cup += qty; M.cupOmzet += sub; trxCup += qty; if(day) day.cup += qty; } else { M.food += qty; M.foodOmzet += sub; }
+      const nm = i.name||"-";
+      if(!M.products[nm]) M.products[nm] = {qty:0, omzet:0, hpp:0, cup};
+      const P = M.products[nm]; P.qty += qty; P.omzet += sub;
+      M.hppQty += qty;
+      if(cost!=null){ P.hpp += cost*qty; M.hpp += cost*qty; M.hppKnownQty += qty; }
+      const pr = products[i.productId], cn = (pr && categories[pr.category] && categories[pr.category].name) || "Tanpa Kategori";
+      if(!M.cats[cn]) M.cats[cn] = {qty:0, omzet:0}; M.cats[cn].qty += qty; M.cats[cn].omzet += sub;
+    });
+    M.kasir[kn].cup += trxCup;
+  });
+  unpaid.forEach(t=>{ const n = t.tagihanName||"(tanpa nama)"; if(!M.piutang[n]) M.piutang[n]={count:0,total:0}; M.piutang[n].count++; M.piutang[n].total += (t.total||0); });
+
+  // mingguan (1-7, 8-14, 15-21, 22-28, 29-akhir)
+  M.weekly = [];
+  for(let w=0; w*7<dim; w++){
+    const a = w*7+1, b = Math.min(dim, w*7+7), seg = M.daily.slice(a-1, b);
+    M.weekly.push({ label:`Minggu ${w+1} (tgl ${a}-${b})`, omzet:seg.reduce((s,x)=>s+x.omzet,0), trx:seg.reduce((s,x)=>s+x.trx,0), cup:seg.reduce((s,x)=>s+x.cup,0), days:seg.filter(x=>x.trx>0).length });
+  }
+  M.activeDays = M.daily.filter(x=>x.trx>0).length;
+  const act = M.daily.map((x,i)=>({day:i+1, ...x})).filter(x=>x.trx>0);
+  M.bestDay = act.length ? act.reduce((a,b)=>b.omzet>a.omzet?b:a) : null;
+  M.worstDay = act.length ? act.reduce((a,b)=>b.omzet<a.omzet?b:a) : null;
+  M.avgPerDay = M.activeDays ? M.omzet/M.activeDays : 0;
+  M.avgTrx = M.trx ? M.omzet/M.trx : 0;
+  const hrs = Object.entries(M.hours).sort((a,b)=>b[1].trx-a[1].trx);
+  M.peakHour = hrs.length ? Number(hrs[0][0]) : null;
+
+  // biaya operasional
+  const ex = monthlyExpenses && monthlyExpenses[ym] ? Object.entries(monthlyExpenses[ym]).map(([id,e])=>({id, ...e})) : [];
+  ex.sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  M.expenses = ex; M.expTotal = ex.reduce((s,e)=>s+(Number(e.amount)||0),0); M.expByCat = {};
+  ex.forEach(e=>{ const c = e.category||"Lain-lain"; M.expByCat[c] = (M.expByCat[c]||0) + (Number(e.amount)||0); });
+
+  M.gross = M.omzet - M.hpp; M.net = M.gross - M.expTotal;
+  M.grossMargin = M.omzet ? M.gross/M.omzet*100 : 0; M.netMargin = M.omzet ? M.net/M.omzet*100 : 0;
+  M.hppCoverage = M.hppQty ? M.hppKnownQty/M.hppQty*100 : 0;
+  M.prev = noPrev ? null : computeMonthly(shiftYm(ym,-1), true);
+  return M;
+}
+function chg(cur, prev){ return prev>0 ? (cur-prev)/prev*100 : null; }
+
+function monthlyInsights(M){
+  const out = [], pv = M.prev;
+  if(M.trx===0){ out.push("Belum ada transaksi lunas pada bulan ini."); return out; }
+  const c = pv ? chg(M.omzet, pv.omzet) : null;
+  out.push(`Omzet ${M.label} sebesar ${fmtRp(M.omzet)} dari ${M.trx} transaksi lunas`+(c==null?".":`, ${c>=0?"naik":"turun"} ${fmtPct(Math.abs(c))} dibanding ${ymLabel(pv.ym)} (${fmtRp(pv.omzet)}).`));
+  out.push(`Toko buka ${M.activeDays} hari dengan rata-rata omzet ${fmtRp(M.avgPerDay)} per hari dan ${fmtRp(M.avgTrx)} per transaksi.`);
+  if(M.bestDay) out.push(`Hari terbaik: tanggal ${M.bestDay.day} (${fmtRp(M.bestDay.omzet)}, ${M.bestDay.trx} transaksi).`+(M.worstDay && M.worstDay.day!==M.bestDay.day ? ` Terendah: tanggal ${M.worstDay.day} (${fmtRp(M.worstDay.omzet)}).`:""));
+  const dowAvg = M.dow.map((d,i)=>({i, avg:d.days.size? d.omzet/d.days.size : 0})).filter(x=>x.avg>0).sort((a,b)=>b.avg-a.avg);
+  if(dowAvg.length) out.push(`Hari paling ramai: ${HARI_ID[dowAvg[0].i]} (rata-rata ${fmtRp(dowAvg[0].avg)}).`+(M.peakHour!=null?` Jam tersibuk sekitar ${pad2(M.peakHour)}.00-${pad2((M.peakHour+1)%24)}.00.`:""));
+  const pr = Object.entries(M.products).sort((a,b)=>b[1].qty-a[1].qty);
+  if(pr.length){
+    const topRev = Object.entries(M.products).sort((a,b)=>b[1].omzet-a[1].omzet)[0];
+    out.push(`Produk terlaris: ${pr[0][0]} (${pr[0][1].qty} terjual). Kontributor omzet terbesar: ${topRev[0]} (${fmtPct(M.omzet?topRev[1].omzet/M.omzet*100:0)} dari omzet).`);
+  }
+  out.push(`Cup minuman terjual ${M.cup} (${fmtRp(M.cupOmzet)}); makanan & lainnya ${M.food} item (${fmtRp(M.foodOmzet)}).`);
+  if(M.hppKnownQty>0) out.push(`Laba kotor ${fmtRp(M.gross)} (margin ${fmtPct(M.grossMargin)})`+(M.expTotal>0?`; setelah biaya operasional ${fmtRp(M.expTotal)}, laba bersih ${fmtRp(M.net)} (${fmtPct(M.netMargin)}).`:"; biaya operasional belum diinput."));
+  if(M.piutangTotal>0) out.push(`Piutang dari ${M.piutangCount} tagihan senilai ${fmtRp(M.piutangTotal)} belum lunas dan belum dihitung sebagai omzet.`);
+  if(M.voidCount>0) out.push(`${M.voidCount} transaksi di-void senilai ${fmtRp(M.voidTotal)}.`);
+  return out;
+}
+
+/* ---------- Tampilan layar ---------- */
+function setBulanNow(){ monthSel = todayStr().slice(0,7); renderBulanan(); }
+function shiftBulan(d){ monthSel = shiftYm(monthSel||todayStr().slice(0,7), d); renderBulanan(); }
+function onBulanChange(){ const v = document.getElementById("bulMonth").value; if(/^\d{4}-\d{2}$/.test(v)){ monthSel = v; renderBulanan(); } }
+
+function renderBulanan(){
+  if(!document.getElementById("bulKpi")) return;
+  if(!monthSel) monthSel = todayStr().slice(0,7);
+  document.getElementById("bulMonth").value = monthSel;
+  const M = computeMonthly(monthSel), pv = M.prev;
+  const tr = (cur, prev)=>{ const c = chg(cur, prev); return c==null ? "Belum ada pembanding" : (c>=0?"▲ ":"▼ ")+fmtPct(Math.abs(c))+" vs "+ymLabelShort(pv.ym); };
+  const card = (cls, ic, lbl, val, sub)=>`<div class="card statCard sc-color ${cls}"><div class="ic">${ic}</div><div class="lbl">${lbl}</div><div class="val" style="font-size:20px;">${val}</div><div class="sub">${sub}</div></div>`;
+  document.getElementById("bulKpi").innerHTML =
+    card("sc1","💰","Omzet (Lunas)",fmtRp(M.omzet),tr(M.omzet,pv.omzet)) +
+    card("sc2","🧾","Transaksi",M.trx,tr(M.trx,pv.trx)) +
+    card("sc3","🥤","Cup Terjual",M.cup,tr(M.cup,pv.cup)) +
+    card("sc4","📈","Laba Kotor",fmtRp(M.gross),"Margin "+fmtPct(M.grossMargin)) +
+    card("sc5","📦","HPP",fmtRp(M.hpp),"Tercatat "+fmtPct(M.hppCoverage)+" item") +
+    card("sc6","🏠","Biaya Operasional",fmtRp(M.expTotal),M.expenses.length+" catatan") +
+    card("sc7","🏆","Laba Bersih",fmtRp(M.net),"Margin "+fmtPct(M.netMargin)) +
+    card("sc8","📒","Piutang Belum Lunas",fmtRp(M.piutangTotal),M.piutangCount+" tagihan");
+  document.getElementById("bulInsight").innerHTML = monthlyInsights(M).map(s=>`<li>${xe(s)}</li>`).join("");
+  document.getElementById("bulWarn").innerHTML = (M.hppQty>0 && M.hppCoverage<80)
+    ? `<div class="bulWarn">⚠️ Harga modal baru tercatat untuk ${fmtPct(M.hppCoverage)} item terjual, jadi laba kotor belum akurat. Isi "Harga Modal" di Master Menu atau tautkan resep di Buku Resep.</div>` : "";
+
+  // chart
+  if(window.Chart){
+    const cv = document.getElementById("chartBulanan");
+    if(chartBulanan){ chartBulanan.destroy(); chartBulanan = null; }
+    if(cv){
+      const best = M.bestDay ? M.bestDay.day-1 : -1;
+      chartBulanan = new Chart(cv, { type:"bar",
+        data:{ labels:M.daily.map((_,i)=>String(i+1)), datasets:[{ label:"Omzet", data:M.daily.map(d=>d.omzet), backgroundColor:M.daily.map((_,i)=>i===best?"#059669":"#2563eb"), borderRadius:4 }] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>fmtRp(c.parsed.y)}} }, scales:{ y:{ beginAtZero:true, ticks:{callback:v=>shortRp(v)} }, x:{ grid:{display:false} } } } });
+    }
+  }
+  // tabel mingguan
+  document.getElementById("bulWeekBody").innerHTML = M.weekly.map(w=>`<tr><td>${xe(w.label)}</td><td class="mono">${w.trx}</td><td class="mono">${w.cup}</td><td class="mono">${fmtRp(w.omzet)}</td></tr>`).join("")
+    + `<tr style="font-weight:700;"><td>Total</td><td class="mono">${M.trx}</td><td class="mono">${M.cup}</td><td class="mono">${fmtRp(M.omzet)}</td></tr>`;
+  // tabel produk
+  const top = Object.entries(M.products).sort((a,b)=>b[1].omzet-a[1].omzet).slice(0,10);
+  document.getElementById("bulProdBody").innerHTML = top.map(([n,p])=>`<tr><td>${xe(n)}</td><td class="mono">${p.qty}</td><td class="mono">${fmtRp(p.omzet)}</td><td class="mono">${fmtRp(p.omzet-p.hpp)}</td></tr>`).join("") || `<tr><td colspan="4"><div class="emptystate">Belum ada data.</div></td></tr>`;
+  // biaya
+  document.getElementById("bulExpBody").innerHTML = M.expenses.map(e=>`<tr><td class="mono">${xe(e.date||"-")}</td><td>${xe(e.category||"-")}</td><td>${xe(e.name||"-")}</td><td class="mono">${fmtRp(e.amount)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteExpense('${xe(M.ym)}','${xe(e.id)}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5"><div class="emptystate" style="padding:24px;">Belum ada biaya operasional bulan ini.</div></td></tr>`;
+  document.getElementById("bulExpFoot").innerHTML = M.expenses.length ? `<tr style="font-weight:700;"><td colspan="3">Total biaya</td><td class="mono">${fmtRp(M.expTotal)}</td><td></td></tr>` : "";
+}
+
+/* ---------- Biaya operasional ---------- */
+function openExpenseModal(){
+  const ym = monthSel || todayStr().slice(0,7);
+  const defDate = todayStr().slice(0,7)===ym ? todayStr() : ym+"-01";
+  const body = `
+    <div class="formGrid">
+      <div class="field"><label>Tanggal</label><input type="date" id="fExpDate" value="${defDate}"></div>
+      <div class="field"><label>Kategori</label><select id="fExpCat">${EXPENSE_CATS.map(c=>`<option>${xe(c)}</option>`).join("")}</select></div>
+      <div class="field full"><label>Keterangan</label><input id="fExpName" placeholder="mis. Gaji barista, Listrik PLN"></div>
+      <div class="field full"><label>Jumlah (Rp)</label><input type="number" id="fExpAmt" min="0" placeholder="0"></div>
+    </div>`;
+  openModal("Tambah Biaya Operasional", body, [
+    {label:"Batal", cls:"btn-ghost", onclick:"closeModal()"},
+    {label:"Simpan", cls:"btn-primary", onclick:"saveExpense()"}
+  ]);
+}
+function saveExpense(){
+  const date = document.getElementById("fExpDate").value, amount = Number(document.getElementById("fExpAmt").value);
+  const name = document.getElementById("fExpName").value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast("Tanggal wajib diisi.", "err"); return; }
+  if(!name){ toast("Keterangan wajib diisi.", "err"); return; }
+  if(!(amount>0)){ toast("Jumlah harus lebih dari 0.", "err"); return; }
+  db.ref("monthly_expenses/"+date.slice(0,7)).push({ date, category:document.getElementById("fExpCat").value, name, amount, by:currentUser.name, ts:Date.now() })
+    .then(()=>{ closeModal(); toast("Biaya disimpan.", "ok"); logActivity("tambah_biaya", name);
+      if(date.slice(0,7)!==monthSel){ monthSel = date.slice(0,7); renderBulanan(); } })
+    .catch(err=> toast("Gagal menyimpan: "+(err.message||err.code)+". Cek Firebase Rules untuk 'monthly_expenses'.", "err"));
+}
+function deleteExpense(ym, id){
+  if(!confirm("Hapus catatan biaya ini?")) return;
+  db.ref("monthly_expenses/"+ym+"/"+id).remove().then(()=>toast("Biaya dihapus.", "ok"));
+}
+
+/* ---------- PDF Management Bulanan ---------- */
+function pdfBarChart(doc, x, y, w, h, values, labels, hiIdx){
+  const max = Math.max(1, ...values), rough = max/4, mag = Math.pow(10, Math.floor(Math.log10(rough))), n = rough/mag;
+  const step = (n<=1?1:n<=2?2:n<=5?5:10)*mag, top = Math.ceil(max/step)*step, left = 34, cw = w-left, ch = h-18;
+  doc.setDrawColor(225,225,225); doc.setLineWidth(0.5); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(120,120,120);
+  for(let v=0; v<=top+1; v+=step){
+    const yy = y+ch-(v/top)*ch;
+    doc.line(x+left, yy, x+w, yy); doc.text(shortRp(v), x+left-4, yy+2.5, {align:"right"});
+  }
+  const bw = cw/values.length, every = values.length>20 ? 2 : 1;
+  values.forEach((v,i)=>{
+    const bh = (v/top)*ch, bx = x+left+i*bw+bw*0.15;
+    if(bh>0){ if(i===hiIdx) doc.setFillColor(5,150,105); else doc.setFillColor(37,99,235); doc.rect(bx, y+ch-bh, bw*0.7, bh, "F"); }
+    if(i%every===0){ doc.setTextColor(120,120,120); doc.text(labels[i], bx+bw*0.35, y+ch+10, {align:"center"}); }
+  });
+}
+function downloadLaporanBulananPDF(){
+  if(!monthSel) monthSel = todayStr().slice(0,7);
+  const M = computeMonthly(monthSel), pv = M.prev;
+  if(M.trx===0 && M.expenses.length===0){ toast("Belum ada data pada bulan ini.", "err"); return; }
+  const J = jsPdfOrToast(); if(!J) return;
+  try{
+    const doc = new J({unit:"pt", format:"a4"});
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), ML = 36;
+    const store = settings.storeName||"Numpang Ngopi Cempaka", BR = [124,45,18];
+    // Header
+    doc.setFillColor(BR[0],BR[1],BR[2]); doc.rect(0,0,W,92,"F");
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.text("LAPORAN MANAJEMEN BULANAN", ML, 28);
+    doc.setFontSize(22); doc.text(pdfTxt(store), ML, 52);
+    doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.text("Periode: "+M.label, ML, 70);
+    doc.setFontSize(8.5); doc.text("Dicetak "+new Date().toLocaleString("id-ID")+(settings.address?"  |  "+pdfTxt(settings.address):""), ML, 83);
+    // KPI 2 x 4
+    const kp = [["Omzet (Lunas)",fmtRp(M.omzet),[37,99,235]],["Transaksi",String(M.trx),[5,150,105]],["Cup Terjual",String(M.cup),[217,119,6]],["Rata-rata / Hari",fmtRp(M.avgPerDay),[225,29,72]],
+                ["HPP",fmtRp(M.hpp),[8,145,178]],["Laba Kotor",fmtRp(M.gross),[79,70,229]],["Biaya Operasional",fmtRp(M.expTotal),[219,39,119]],["Laba Bersih",fmtRp(M.net),[124,58,237]]];
+    const gap = 8, bw = (W-ML*2-gap*3)/4;
+    kp.forEach((k,i)=>{
+      const x = ML+(i%4)*(bw+gap), y = 106+Math.floor(i/4)*58;
+      doc.setFillColor(k[2][0],k[2][1],k[2][2]); doc.roundedRect(x,y,bw,48,6,6,"F");
+      doc.setTextColor(255,255,255); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.text(k[0].toUpperCase(), x+8, y+14);
+      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(pdfTxt(k[1]), x+8, y+34);
+    });
+    let y = 236;
+    const ensure = need=>{ if(y+need > H-48){ doc.addPage(); y = 48; } };
+    const title = t=>{ ensure(60); doc.setTextColor(BR[0],BR[1],BR[2]); doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.text(t, ML, y); y += 8; };
+    const table = (head, body, aligns, extra)=>{
+      const cs = {}; (aligns||[]).forEach((a,i)=>{ if(a) cs[i] = {halign:a}; });
+      const userParse = extra && extra.didParseCell;
+      doc.autoTable(Object.assign({ startY:y, head:[head], body, theme:"striped", margin:{left:ML,right:ML},
+        styles:{fontSize:8.5, cellPadding:4, textColor:[30,36,51]}, headStyles:{fillColor:BR, textColor:255},
+        alternateRowStyles:{fillColor:[250,246,241]}, columnStyles:cs }, extra||{}, {
+          didParseCell:d=>{ if(d.section==="head" && aligns && aligns[d.column.index]) d.cell.styles.halign = aligns[d.column.index]; if(userParse) userParse(d); } }));
+      y = doc.lastAutoTable.finalY + 20;
+    };
+    // Ringkasan eksekutif
+    title("Ringkasan Eksekutif"); y += 8;
+    doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(30,36,51);
+    monthlyInsights(M).forEach(s=>{
+      const lines = doc.splitTextToSize(pdfTxt(s), W-ML*2-12);
+      ensure(lines.length*12+6);
+      doc.setFillColor(BR[0],BR[1],BR[2]); doc.circle(ML+3, y-3, 1.6, "F");
+      doc.text(lines, ML+12, y); y += lines.length*12+4;
+    });
+    if(M.hppQty>0 && M.hppCoverage<80){
+      const t = pdfTxt("Catatan: harga modal baru tercatat untuk "+fmtPct(M.hppCoverage)+" item terjual, sehingga laba kotor belum sepenuhnya akurat.");
+      const lines = doc.splitTextToSize(t, W-ML*2-12); ensure(lines.length*12+6);
+      doc.setTextColor(190,30,60); doc.text(lines, ML+12, y); y += lines.length*12+4; doc.setTextColor(30,36,51);
+    }
+    y += 12;
+    // Laba rugi
+    title("Laba Rugi Sederhana");
+    const lr = [["Omzet (transaksi lunas)", fmtRp(M.omzet), "100%"], ["HPP (harga pokok penjualan)", "- "+fmtRp(M.hpp), fmtPct(M.omzet?M.hpp/M.omzet*100:0)], ["LABA KOTOR", fmtRp(M.gross), fmtPct(M.grossMargin)]];
+    Object.entries(M.expByCat).sort((a,b)=>b[1]-a[1]).forEach(([c,v])=> lr.push(["Biaya: "+pdfTxt(c), "- "+fmtRp(v), fmtPct(M.omzet?v/M.omzet*100:0)]));
+    if(!M.expenses.length) lr.push(["Biaya operasional (belum diinput)", "- "+fmtRp(0), "0,0%"]);
+    lr.push(["LABA BERSIH", fmtRp(M.net), fmtPct(M.netMargin)]);
+    table(["Komponen","Jumlah","% Omzet"], lr, [null,"right","right"], { didParseCell:d=>{ if(d.section==="body" && /^LABA/.test(String(d.row.raw[0]))){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=[243,232,220]; } } });
+    // Perbandingan
+    title("Perbandingan dengan "+pv.label);
+    const cmp = (n,a,b,money)=>{ const c = chg(a,b); return [n, money?fmtRp(a):String(a), money?fmtRp(b):String(b), money?fmtRp(a-b):String(a-b), c==null?"-":fmtPct(c,true)]; };
+    table(["Metrik",M.label,pv.label,"Selisih","%"], [
+      cmp("Omzet",M.omzet,pv.omzet,true), cmp("Transaksi",M.trx,pv.trx), cmp("Cup terjual",M.cup,pv.cup),
+      cmp("Rata-rata per transaksi",Math.round(M.avgTrx),Math.round(pv.avgTrx),true), cmp("HPP",Math.round(M.hpp),Math.round(pv.hpp),true), cmp("Laba kotor",Math.round(M.gross),Math.round(pv.gross),true)
+    ], [null,"right","right","right","right"]);
+    // Chart harian
+    ensure(190); title("Omzet Harian"); y += 6;
+    pdfBarChart(doc, ML, y, W-ML*2, 150, M.daily.map(d=>d.omzet), M.daily.map((_,i)=>String(i+1)), M.bestDay?M.bestDay.day-1:-1);
+    y += 150+22;
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(120,120,120); doc.text("Sumbu bawah = tanggal. Batang hijau = hari dengan omzet tertinggi.", ML, y-6); y += 10;
+    // Mingguan
+    title("Rekap Mingguan");
+    table(["Periode","Hari buka","Transaksi","Cup","Omzet","Rata-rata / hari"],
+      M.weekly.map(w=>[w.label, String(w.days), String(w.trx), String(w.cup), fmtRp(w.omzet), fmtRp(w.days?w.omzet/w.days:0)])
+        .concat([["TOTAL", String(M.activeDays), String(M.trx), String(M.cup), fmtRp(M.omzet), fmtRp(M.avgPerDay)]]),
+      [null,"right","right","right","right","right"], { didParseCell:d=>{ if(d.section==="body" && d.row.raw[0]==="TOTAL"){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=[243,232,220]; } } });
+    // Per hari dalam minggu
+    title("Pola Hari dalam Seminggu");
+    table(["Hari","Hari buka","Transaksi","Omzet","Rata-rata / hari buka"],
+      M.dow.map((d,i)=>[HARI_ID[i], String(d.days.size), String(d.trx), fmtRp(d.omzet), fmtRp(d.days.size?d.omzet/d.days.size:0)]),
+      [null,"right","right","right","right"]);
+    // Produk
+    title("Penjualan per Produk");
+    const prod = Object.entries(M.products).sort((a,b)=>b[1].omzet-a[1].omzet);
+    table(["Produk","Jenis","Qty","Omzet","HPP","Laba","Margin"],
+      prod.map(([n,p])=>[pdfTxt(n), p.cup?"Cup":"Makanan", String(p.qty), fmtRp(p.omzet), p.hpp?fmtRp(p.hpp):"-", p.hpp?fmtRp(p.omzet-p.hpp):"-", p.hpp&&p.omzet?fmtPct((p.omzet-p.hpp)/p.omzet*100):"-"]),
+      [null,null,"right","right","right","right","right"]);
+    // Kategori + cup/makanan
+    title("Penjualan per Kategori");
+    table(["Kategori","Qty","Omzet","% Omzet"],
+      Object.entries(M.cats).sort((a,b)=>b[1].omzet-a[1].omzet).map(([n,c])=>[pdfTxt(n), String(c.qty), fmtRp(c.omzet), fmtPct(M.omzet?c.omzet/M.omzet*100:0)])
+        .concat([["Cup minuman", String(M.cup), fmtRp(M.cupOmzet), fmtPct(M.omzet?M.cupOmzet/M.omzet*100:0)],["Makanan & lainnya", String(M.food), fmtRp(M.foodOmzet), fmtPct(M.omzet?M.foodOmzet/M.omzet*100:0)]]),
+      [null,"right","right","right"]);
+    // Pembayaran + tipe order
+    title("Metode Pembayaran");
+    table(["Metode","Transaksi","Total","Porsi"],
+      Object.entries(M.pay).sort((a,b)=>b[1].total-a[1].total).map(([n,d])=>[pdfTxt(n), String(d.count), fmtRp(d.total), fmtPct(M.omzet?d.total/M.omzet*100:0)]), [null,"right","right","right"]);
+    title("Dine In vs Takeaway");
+    table(["Jenis","Transaksi","Total","Porsi"],
+      [["Dine In", String(M.otype.dine.count), fmtRp(M.otype.dine.total), fmtPct(M.omzet?M.otype.dine.total/M.omzet*100:0)],["Takeaway", String(M.otype.take.count), fmtRp(M.otype.take.total), fmtPct(M.omzet?M.otype.take.total/M.omzet*100:0)]], [null,"right","right","right"]);
+    title("Kinerja Kasir");
+    table(["Kasir","Transaksi","Cup","Omzet","Rata-rata"],
+      Object.entries(M.kasir).sort((a,b)=>b[1].total-a[1].total).map(([n,d])=>[pdfTxt(n), String(d.count), String(d.cup), fmtRp(d.total), fmtRp(d.count?d.total/d.count:0)]), [null,"right","right","right","right"]);
+    // Piutang
+    if(M.piutangCount>0){
+      title("Piutang Belum Lunas (transaksi bulan ini)");
+      table(["Nama pelanggan","Tagihan","Total"],
+        Object.entries(M.piutang).sort((a,b)=>b[1].total-a[1].total).map(([n,d])=>[pdfTxt(n), String(d.count), fmtRp(d.total)]).concat([["TOTAL", String(M.piutangCount), fmtRp(M.piutangTotal)]]), [null,"right","right"],
+        { didParseCell:d=>{ if(d.section==="body" && d.row.raw[0]==="TOTAL"){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=[243,232,220]; } } });
+    }
+    // Void & diskon
+    title("Void & Diskon");
+    table(["Item","Jumlah","Nilai"], [["Transaksi void", String(M.voidCount), fmtRp(M.voidTotal)],["Diskon diberikan", "-", fmtRp(M.discount)]], [null,"right","right"]);
+    // Biaya
+    if(M.expenses.length){
+      title("Rincian Biaya Operasional");
+      table(["Tanggal","Kategori","Keterangan","Jumlah"],
+        M.expenses.map(e=>[e.date||"-", pdfTxt(e.category||"-"), pdfTxt(e.name||"-"), fmtRp(e.amount)]).concat([["","","TOTAL",fmtRp(M.expTotal)]]), [null,null,null,"right"],
+        { didParseCell:d=>{ if(d.section==="body" && d.row.raw[2]==="TOTAL"){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=[243,232,220]; } } });
+    }
+    // Catatan metode + tanda tangan
+    ensure(150);
+    doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(110,110,110);
+    const note = doc.splitTextToSize("Catatan metode: omzet dihitung dari transaksi non-void yang sudah lunas (tagihan baru dihitung setelah dibayar). HPP memakai Harga Modal di Master Menu, atau HPP dari Buku Resep bila harga modal kosong. Biaya operasional berasal dari input manual.", W-ML*2);
+    doc.text(note, ML, y); y += note.length*10+24;
+    ensure(110);
+    const colW = (W-ML*2)/2;
+    doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(30,36,51);
+    doc.text("Disusun oleh,", ML+10, y); doc.text("Disetujui,", ML+colW+10, y);
+    doc.setDrawColor(90,90,90); doc.setLineWidth(0.6);
+    doc.line(ML+10, y+68, ML+colW-30, y+68); doc.line(ML+colW+10, y+68, ML+colW*2-30, y+68);
+    doc.setFontSize(8.5); doc.setTextColor(110,110,110);
+    doc.text("Admin / Kasir Senior", ML+10, y+80); doc.text("Owner", ML+colW+10, y+80);
+    pdfFooterAll(doc, store+" | Laporan Manajemen "+M.label);
+    doc.save("laporan-bulanan-numpang-ngopi-"+M.ym+".pdf");
+    toast("PDF laporan bulanan diunduh.", "ok");
+  }catch(err){
+    console.error("PDF bulanan gagal", err);
+    toast("Gagal membuat PDF: "+(err.message||err), "err");
+  }
+}
+
 </script>
 </body>
 </html>
