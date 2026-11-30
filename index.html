@@ -747,7 +747,7 @@ body.custMode{background:var(--bg);}
 .custTop .sn{font-family:var(--font-display);font-weight:800;font-size:18px;color:var(--cream);}
 .custTop .mj{background:var(--terracotta);color:#fff;font-weight:700;font-size:12px;padding:5px 12px;border-radius:20px;}
 .custClosed{background:var(--danger-bg);color:var(--danger);border-radius:12px;padding:11px 14px;font-weight:600;font-size:13.5px;margin-bottom:10px;text-align:center;}
-body.custMode #bmPlayBtn{display:none;}
+body.custMode #bmPlayBtn,body.custMode .staffOnly{display:none !important;}
 #custBar{position:fixed;left:0;right:0;bottom:0;z-index:150;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center;pointer-events:none;}
 #custBar button{pointer-events:auto;border:0;border-radius:30px;font-weight:700;font-size:14.5px;padding:14px 22px;box-shadow:0 10px 26px rgba(0,0,0,.3);cursor:pointer;}
 #custBar .cb-cart{background:#7c2d12;color:#fff;flex:1;max-width:460px;display:flex;justify-content:space-between;align-items:center;gap:12px;}
@@ -1806,6 +1806,7 @@ function changeQty(lineKey, delta){
   if(!item) return;
   item.qty += delta;
   if(item.qty<=0) cart = cart.filter(c=>c.lineKey!==lineKey);
+  if(cart.length===0) pendingOnlineOrderId = null; // keranjang kosong = bukan lagi pesanan online tadi
   renderCart(); renderMenuGrid();
 }
 function clearCart(){ cart=[]; pendingOnlineOrderId=null; document.getElementById("payAmountInput").value=""; document.getElementById("discountInput").value=""; const tn=document.getElementById("tagihanNameInput"); if(tn) tn.value=""; selectedPayMethod="Cash"; buildPayGrid(); orderType="Takeaway"; selectedMeja=null; buildOrderTypeGrid(); renderCart(); renderMenuGrid(); }
@@ -1968,6 +1969,7 @@ function submitTransaction(){
   const dateKey = todayStr().replace(/-/g,"");
   const counterRef = db.ref("counters/"+dateKey);
   counterRef.transaction(cur => (cur||0)+1).then(res=>{
+    if(!res.committed){ toast("Gagal membuat nomor transaksi. Coba lagi.", "err"); return; }
     const seq = res.snapshot.val();
     const trxNo = "TRX-"+dateKey+"-"+pad2(seq).padStart(3,"0");
     const trxRef = db.ref("transactions").push();
@@ -2035,7 +2037,7 @@ function submitTransaction(){
       toast("Transaksi berhasil disimpan.", "ok");
       logActivity("transaksi", trxNo);
     }).catch(err=> toast("Gagal menyimpan transaksi: "+err.message, "err"));
-  });
+  }).catch(err=> toast("Gagal membuat nomor transaksi: "+(err.message||err.code), "err"));
 }
 
 /* =========================================================
@@ -4036,13 +4038,34 @@ function createRadioPeerConnection(peerUid){
     setupRadioSpeakingDetector(peerUid, e.streams[0]);
   };
   pc.onconnectionstatechange = ()=>{
-    if(["failed","closed","disconnected"].includes(pc.connectionState)) cleanupRadioPeer(peerUid);
+    const st = pc.connectionState;
+    if(st==="failed"||st==="closed") dropRadioPeer(peerUid, pc);
+    else if(st==="disconnected"){
+      // "disconnected" sering hanya sementara; tunggu dulu sebelum menyerah
+      setTimeout(()=>{ if(radioPeers[peerUid] && radioPeers[peerUid].pc===pc && ["disconnected","failed"].includes(pc.connectionState)) dropRadioPeer(peerUid, pc); }, 6000);
+    }
   };
   const entry = { pc, offerHandled:false, answerHandled:false, processedCandidates:{} };
   radioPeers[peerUid] = entry;
   return entry;
 }
 
+function dropRadioPeer(peerUid, pc){
+  if(!radioPeers[peerUid] || radioPeers[peerUid].pc!==pc) return;
+  cleanupRadioPeer(peerUid);
+  // yang uid-nya lebih kecil bertugas menyambung ulang
+  if(radioJoined && radioMembers[peerUid] && currentUser.uid < peerUid){
+    setTimeout(()=>{ if(radioJoined && radioMembers[peerUid]) maybeConnectRadioPeer(peerUid); }, 2000);
+  }
+}
+function drainRadioCands(entry){
+  if(!entry || !entry.pc.remoteDescription || !entry.cands) return;
+  Object.keys(entry.cands).forEach(ck=>{
+    if(entry.processedCandidates[ck]) return;
+    entry.processedCandidates[ck] = true;
+    entry.pc.addIceCandidate(new RTCIceCandidate(entry.cands[ck])).catch(()=>{});
+  });
+}
 function handleRadioSignal(fromUid, payload){
   if(!radioJoined || !payload) return;
   let entry = radioPeers[fromUid];
@@ -4050,7 +4073,7 @@ function handleRadioSignal(fromUid, payload){
     if(!entry) entry = createRadioPeerConnection(fromUid);
     entry.offerHandled = true;
     entry.pc.setRemoteDescription(new RTCSessionDescription(payload.offer))
-      .then(()=> entry.pc.createAnswer())
+      .then(()=>{ drainRadioCands(entry); return entry.pc.createAnswer(); })
       .then(answer=> entry.pc.setLocalDescription(answer).then(()=>answer))
       .then(answer=>{
         db.ref("radio_signal/"+fromUid+"/"+currentUser.uid+"/answer").set({ sdp: answer.sdp, type: answer.type });
@@ -4059,14 +4082,11 @@ function handleRadioSignal(fromUid, payload){
   }
   if(payload.answer && entry && !entry.answerHandled){
     entry.answerHandled = true;
-    entry.pc.setRemoteDescription(new RTCSessionDescription(payload.answer)).catch(err=> console.error("radio setRemote error", err));
+    entry.pc.setRemoteDescription(new RTCSessionDescription(payload.answer)).then(()=>drainRadioCands(entry)).catch(err=> console.error("radio setRemote error", err));
   }
   if(payload.candidates && entry){
-    Object.keys(payload.candidates).forEach(ck=>{
-      if(entry.processedCandidates[ck]) return;
-      entry.processedCandidates[ck] = true;
-      entry.pc.addIceCandidate(new RTCIceCandidate(payload.candidates[ck])).catch(()=>{});
-    });
+    entry.cands = payload.candidates;   // disimpan; baru diproses setelah remoteDescription terpasang
+    drainRadioCands(entry);
   }
 }
 
@@ -5027,6 +5047,10 @@ function bmAddToOrder(id){
   }, {passive:true});
   window.addEventListener("resize", debounced(()=>{ if(currentView==="bukumenu" && bmPerPage!==bmPer()){ bmBuild(); renderBukuMenu(); } }, 250));
 })();
+document.addEventListener("fullscreenchange", ()=>{
+  const host = document.fullscreenElement || document.body;
+  ["modalRoot","toastWrap"].forEach(id=>{ const el = document.getElementById(id); if(el && el.parentNode!==host) host.appendChild(el); });
+});
 function bmRefreshData(){ if(currentView==="bukumenu"){ bmBuild(); renderBukuMenu(); } else { bmPages = []; } }
 
 
