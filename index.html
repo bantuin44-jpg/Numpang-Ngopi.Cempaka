@@ -1533,6 +1533,7 @@ auth.onAuthStateChanged(user => {
       auth.signOut();
     });
   } else {
+    if(currentUser) unbindListeners();
     currentUser = null;
     document.getElementById("appShell").classList.remove("active");
     document.getElementById("loginView").classList.remove("hidden");
@@ -1562,7 +1563,18 @@ function mapAuthErr(err){
   if(c.includes("invalid-email")) return "Format email tidak valid.";
   return "Login gagal: " + (err.message||c);
 }
-function doLogout(){ leaveRadio(); auth.signOut(); }
+const LISTEN_PATHS = ["categories","products","users","transactions","active_tables","stock_movements","settings","kitchen_orders","kitchen_bell","radio_presence","recipes","monthly_expenses","public_menu/open"];
+function unbindListeners(){
+  LISTEN_PATHS.forEach(p=>{ try{ db.ref(p).off(); }catch(e){} });
+  try{ if(window._onlQuery){ window._onlQuery.off(); window._onlQuery = null; } }catch(e){}
+  radioPresenceRef = null; radioMembers = {};
+  if(kdsAlarmTimer){ clearInterval(kdsAlarmTimer); kdsAlarmTimer = null; }
+  if(onlAlarmTimer){ clearInterval(onlAlarmTimer); onlAlarmTimer = null; }
+  if(onlTitleTimer){ clearInterval(onlTitleTimer); onlTitleTimer = null; document.title = BASE_TITLE; }
+  onlLoaded = false; onlineOrders = {}; kitchenOrders = {};
+  allTransactions = {}; recipes = {}; monthlyExpenses = {}; activeTables = {};
+}
+function doLogout(){ leaveRadio(); unbindListeners(); auth.signOut(); }
 document.getElementById("loginPass")?.addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
 
 /* =========================================================
@@ -2121,7 +2133,7 @@ function markLunas(id){
     </div>`;
   openModal("Tandai Lunas", body, [
     {label:"Batal", cls:"btn-ghost", onclick:"closeModal()"},
-    {label:"✔ Konfirmasi Lunas", cls:"btn-primary", onclick:`confirmMarkLunas("${id}")`}
+    {label:"✔ Konfirmasi Lunas", cls:"btn-primary", onclick:`confirmMarkLunas('${id}')`}
   ]);
   let lunasMethod = "Cash";
   const wrap = document.getElementById("lunasPayGrid");
@@ -3095,7 +3107,7 @@ function bindKitchenListeners(){
     if(currentView==="dapur") triggerBelFlashAndSiren();
   });
 
-  setInterval(()=>{ if(currentView==="dapur") renderDapur(); }, 30000);
+  if(!window._kdsTick) window._kdsTick = setInterval(()=>{ if(currentView==="dapur") renderDapur(); }, 30000);
 }
 
 function updateKdsAlarmLoop(){
@@ -3207,7 +3219,7 @@ function openStokModal(id){
     <div class="field"><label>Catatan</label><input id="fStokNote" placeholder="Contoh: Restock supplier"></div>`;
   openModal("Sesuaikan Stok — "+p.name, body, [
     {label:"Batal", cls:"btn-ghost", onclick:"closeModal()"},
-    {label:"Simpan", cls:"btn-primary", onclick:`saveStokAdjust("${id}")`}
+    {label:"Simpan", cls:"btn-primary", onclick:`saveStokAdjust('${id}')`}
   ]);
 }
 function saveStokAdjust(id){
@@ -5107,7 +5119,8 @@ function onlRefreshIndicators(){
 function bindOnlineOrderListeners(){
   updateNotifBtn();
   const since = Date.now() - 3*86400000;
-  db.ref("customer_orders").orderByChild("createdAt").startAt(since).on("value", snap=>{
+  window._onlQuery = db.ref("customer_orders").orderByChild("createdAt").startAt(since);
+  window._onlQuery.on("value", snap=>{
     const prev = onlineOrders;
     onlineOrders = snap.val() || {};
     if(onlLoaded){
@@ -5117,7 +5130,7 @@ function bindOnlineOrderListeners(){
     onlRefreshIndicators();
     if(currentView==="pesanan") renderPesanan();
   }, onFirebaseErr("pesanan online"));
-  setInterval(()=>{ if(currentView==="pesanan" && !document.hidden) renderPesanan(); }, 30000);
+  if(!window._onlTick) window._onlTick = setInterval(()=>{ if(currentView==="pesanan" && !document.hidden) renderPesanan(); }, 30000);
 }
 function onlAgo(ts){
   const m = Math.floor((Date.now()-(ts||Date.now()))/60000);
