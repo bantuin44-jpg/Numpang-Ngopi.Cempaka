@@ -698,6 +698,8 @@ body.theme-dark #view-dashboard{
 .bmDetPh{position:relative;height:200px;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#f0dfc0,#e3c79a);display:flex;align-items:center;justify-content:center;font-size:70px;margin-bottom:12px;}
 .bmDetPh img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 
+.shiftRow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;color:var(--cream);}
+.shiftRow b{font-family:var(--font-mono);}
 </style>
 </head>
 <body>
@@ -1169,6 +1171,11 @@ body.theme-dark #view-dashboard{
           <div id="bulWarn"></div>
         </div>
         <div class="card" style="margin-bottom:16px;">
+          <h3 style="margin-top:0;font-family:var(--font-display);">Laporan Laba Rugi</h3>
+          <div class="tblwrap"><table><thead><tr><th>Komponen</th><th>Bulan ini</th><th>% Omzet</th><th>Bulan lalu</th><th>Perubahan</th></tr></thead><tbody id="bulLR"></tbody></table></div>
+          <div id="bulLRNote" style="font-size:12.5px;color:var(--cream-dim);margin-top:10px;"></div>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
           <h3 style="margin-top:0;font-family:var(--font-display);">Omzet Harian</h3>
           <div class="chartBox" style="height:260px;"><canvas id="chartBulanan"></canvas></div>
         </div>
@@ -1197,6 +1204,38 @@ body.theme-dark #view-dashboard{
       </div>
 
       <!-- ===== SETTINGS (ADMIN) ===== -->
+      <!-- ===== SHIFT KASIR ===== -->
+      <div id="view-shift" class="viewpane hidden">
+        <div id="shiftBody"></div>
+        <div class="card">
+          <div class="toolbar" style="margin-bottom:10px;">
+            <h3 style="margin:0;font-family:var(--font-display);">Riwayat Shift</h3>
+            <input type="month" id="shiftMonth" class="mono v2Sel" onchange="shiftMonthSel=this.value;renderShift()">
+          </div>
+          <div class="tblwrap"><table><thead><tr><th>Kasir</th><th>Buka</th><th>Tutup</th><th>Modal</th><th>Seharusnya</th><th>Dihitung</th><th>Selisih</th><th>Status</th><th></th></tr></thead><tbody id="shiftHist"></tbody><tfoot id="shiftFoot"></tfoot></table></div>
+        </div>
+      </div>
+
+      <!-- ===== STOK BAHAN ===== -->
+      <div id="view-bahan" class="viewpane hidden">
+        <div class="grid g4" id="bhKpi" style="margin-bottom:16px;"></div>
+        <div id="bhIssues"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="toolbar" style="margin-bottom:10px;">
+            <input id="bhSearch" placeholder="Cari bahan..." oninput="renderBahan()" style="max-width:240px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-sm" onclick="bahanFromRecipes()">📖 Buat dari Buku Resep</button>
+              <button class="btn btn-primary btn-sm" onclick="openBahanForm()">+ Tambah Bahan</button>
+            </div>
+          </div>
+          <div class="tblwrap"><table><thead><tr><th>Bahan</th><th>Stok</th><th>Minimum</th><th>Perkiraan habis</th><th>Harga/satuan</th><th>Status</th><th></th></tr></thead><tbody id="bhBody"></tbody></table></div>
+          <div style="font-size:12px;color:var(--cream-faint);margin-top:10px;">Stok dihitung otomatis: hitungan opname terakhir + barang diterima − dibuang − pemakaian resep dari penjualan (transaksi void tidak dihitung). Lakukan Opname berkala agar tetap akurat. Nama bahan harus sama dengan nama bahan di Buku Resep.</div>
+        </div>
+        <div class="card"><h3 style="margin-top:0;font-family:var(--font-display);">Riwayat Stok Bahan (40 terakhir)</h3>
+          <div class="tblwrap"><table><thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Catatan</th><th>Oleh</th></tr></thead><tbody id="bhLogBody"></tbody></table></div></div>
+        <datalist id="bahanDL"></datalist>
+      </div>
+
       <div id="view-settings" class="viewpane hidden">
         <div class="card" style="max-width:560px;">
           <h3 style="margin-top:0;font-family:var(--font-display);">Profil Toko &amp; Struk</h3>
@@ -1205,9 +1244,11 @@ body.theme-dark #view-dashboard{
           <div class="field"><label>No. Telepon</label><input id="setPhone" placeholder="08xxxxxxxxxx"></div>
           <div class="field"><label>Instagram</label><input id="setIG" placeholder="@numpangngopi.crb"></div>
           <div class="field"><label>Footer Struk</label><input id="setFooter" placeholder="Terima kasih ☕❤️"></div>
-          <div class="field"><label>URL Gambar QRIS Toko (tampil di HP pelanggan saat bayar QRIS)</label><input id="setQris" placeholder="https://... (link gambar QRIS)"></div>
+          <div class="field"><label>URL Gambar QRIS Toko (opsional)</label><input id="setQris" placeholder="https://... (link gambar QRIS)"></div>
           <div class="field"><label>Pajak/Service (%)</label><input type="number" id="setTax" placeholder="0"></div>
           <div class="field"><label>Target Penjualan Harian (Rp)</label><input type="number" id="setTarget" placeholder="0" min="0"></div>
+          <div class="field"><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="setReqShift"> Wajib buka kasir (shift) sebelum membuat transaksi</label></div>
+          <div class="field"><label>Toleransi selisih kas saat tutup kasir (Rp)</label><input type="number" id="setShiftTol" min="0" placeholder="0"></div>
           <button class="btn btn-primary" onclick="saveSettings()">Simpan Pengaturan</button>
         </div>
       </div>
@@ -1233,7 +1274,6 @@ body.theme-dark #view-dashboard{
   </div>
 </div>
 
-<div id="custApp" class="hidden"></div>
 <div class="toastWrap" id="toastWrap"></div>
 <div id="modalRoot"></div>
 <div id="reportPrintArea"></div>
@@ -1468,11 +1508,13 @@ const NAV_ITEMS = [
   {id:"dapur", label:"Layar Dapur", ic:"🍳", roles:["admin","kasir"]},
   {id:"riwayat", label:"Riwayat Transaksi", ic:"🧾", roles:["admin","kasir"]},
   {id:"piutang", label:"Piutang / Tagihan", ic:"📒", roles:["admin","kasir"]},
+  {id:"shift", label:"Shift Kasir", ic:"💵", roles:["admin","kasir"]},
   {id:"laporan", label:"Laporan", ic:"📈", roles:["admin"]},
   {id:"bulanan", label:"Laporan Bulanan", ic:"🗓️", roles:["admin"]},
   {id:"menu", label:"Master Menu", ic:"☕", roles:["admin"]},
   {id:"resep", label:"Buku Resep", ic:"📖", roles:["admin"]},
   {id:"stok", label:"Stok", ic:"📦", roles:["admin"]},
+  {id:"bahan", label:"Stok Bahan", ic:"🧂", roles:["admin"]},
   {id:"users", label:"Pengguna", ic:"👤", roles:["admin"]},
   {id:"settings", label:"Pengaturan", ic:"⚙️", roles:["admin"]},
 ];
@@ -1524,6 +1566,8 @@ const VIEW_META = {
   bulanan:["Laporan Bulanan","Laporan management per bulan, laba rugi & PDF"],
   bukumenu:["Buku Menu","Tampilan menu interaktif — geser seperti membuka buku"],
   resep:["Buku Resep","Resep rahasia, HPP & margin per menu"],
+  shift:["Shift Kasir","Buka & tutup kasir, cocokkan uang tunai di laci"],
+  bahan:["Stok Bahan","Stok bahan baku berkurang otomatis dari penjualan sesuai resep"],
 };
 function switchView(id){
   currentView = id;
@@ -1547,6 +1591,8 @@ function switchView(id){
   if(id!=="bukumenu") bmStopPlay();
   if(id==="bukumenu"){ bmBuild(); renderBukuMenu(); }
   if(id==="resep") renderResep();
+  if(id==="shift") renderShift();
+  if(id==="bahan") renderBahan();
   document.getElementById("belFloatBtn")?.classList.toggle("hidden", id==="dapur");
 }
 function toggleSidebar(open){
@@ -1826,6 +1872,7 @@ function updateChange(){
 ========================================================= */
 function submitTransaction(){
   if(cart.length===0){ toast("Keranjang masih kosong.", "err"); return; }
+  if(!shiftGate()) return;
   if(orderType==="Dine In" && !selectedMeja){ toast("Pilih nomor meja terlebih dahulu.", "err"); return; }
   const sub = cartSubtotal();
   const disc = currentDiscount(sub);
@@ -3744,6 +3791,8 @@ function fillSettingsForm(){
   document.getElementById("setQris").value = settings.qrisUrl||"";
   document.getElementById("setTax").value = settings.tax||0;
   document.getElementById("setTarget").value = settings.dailyTarget||"";
+  document.getElementById("setReqShift").checked = settings.requireShift===true;
+  document.getElementById("setShiftTol").value = settings.shiftTol||"";
 }
 function saveSettings(){
   const data = {
@@ -3755,6 +3804,8 @@ function saveSettings(){
     qrisUrl: document.getElementById("setQris").value.trim(),
     tax: Number(document.getElementById("setTax").value)||0,
     dailyTarget: Math.max(0, Number(document.getElementById("setTarget").value)||0),
+    requireShift: document.getElementById("setReqShift").checked,
+    shiftTol: Math.max(0, Number(document.getElementById("setShiftTol").value)||0),
   };
   db.ref("settings").set(data).then(()=>toast("Pengaturan disimpan.", "ok"));
 }
@@ -4054,6 +4105,7 @@ const shortRp = v => v>=1e6 ? (v/1e6).toFixed(v>=1e7?0:1).replace(".",",")+"jt" 
 const dbRenderResep = debounced(()=>renderResep(), 200);
 
 function bindV2Listeners(){
+  bindV3Listeners();
   // Buku Menu: semua peran (data produk & kategori boleh dibaca kasir)
   db.ref("products").on("value", ()=>sched("bmP", bmRefreshData, 300));
   db.ref("categories").on("value", ()=>sched("bmC", bmRefreshData, 300));
@@ -4197,7 +4249,7 @@ function ingRowHtml(g){
   g = g||{};
   const units = RECIPE_UNITS.includes(g.unit) || !g.unit ? RECIPE_UNITS : [...RECIPE_UNITS, g.unit];
   return `<div class="ingRow">
-    <input class="ingName" placeholder="Nama bahan" value="${xe(g.name||"")}">
+    <input class="ingName" list="bahanDL" placeholder="Nama bahan" value="${xe(g.name||"")}">
     <input class="ingQty" type="number" step="any" min="0" placeholder="Jumlah" value="${g.qty!=null?xe(g.qty):""}">
     <select class="ingUnit">${units.map(u=>`<option ${g.unit===u?"selected":""}>${xe(u)}</option>`).join("")}</select>
     <input class="ingCost" type="number" min="0" placeholder="Biaya (Rp)" value="${g.cost!=null?xe(g.cost):""}">
@@ -4513,6 +4565,7 @@ function renderBulanan(){
   if(!monthSel) monthSel = todayStr().slice(0,7);
   document.getElementById("bulMonth").value = monthSel;
   const M = computeMonthly(monthSel), pv = M.prev;
+  renderLabaRugi(M);
   const tr = (cur, prev)=>{ const c = chg(cur, prev); return c==null ? "Belum ada pembanding" : (c>=0?"▲ ":"▼ ")+fmtPct(Math.abs(c))+" vs "+ymLabelShort(pv.ym); };
   const card = (cls, ic, lbl, val, sub)=>`<div class="card statCard sc-color ${cls}"><div class="ic">${ic}</div><div class="lbl">${lbl}</div><div class="val" style="font-size:20px;">${val}</div><div class="sub">${sub}</div></div>`;
   document.getElementById("bulKpi").innerHTML =
@@ -4651,12 +4704,14 @@ function downloadLaporanBulananPDF(){
     }
     y += 12;
     // Laba rugi
-    title("Laba Rugi Sederhana");
-    const lr = [["Omzet (transaksi lunas)", fmtRp(M.omzet), "100%"], ["HPP (harga pokok penjualan)", "- "+fmtRp(M.hpp), fmtPct(M.omzet?M.hpp/M.omzet*100:0)], ["LABA KOTOR", fmtRp(M.gross), fmtPct(M.grossMargin)]];
-    Object.entries(M.expByCat).sort((a,b)=>b[1]-a[1]).forEach(([c,v])=> lr.push(["Biaya: "+pdfTxt(c), "- "+fmtRp(v), fmtPct(M.omzet?v/M.omzet*100:0)]));
-    if(!M.expenses.length) lr.push(["Biaya operasional (belum diinput)", "- "+fmtRp(0), "0,0%"]);
-    lr.push(["LABA BERSIH", fmtRp(M.net), fmtPct(M.netMargin)]);
-    table(["Komponen","Jumlah","% Omzet"], lr, [null,"right","right"], { didParseCell:d=>{ if(d.section==="body" && /^LABA/.test(String(d.row.raw[0]))){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=[243,232,220]; } } });
+    title("Laporan Laba Rugi");
+    const LR = lrRows(M);
+    table(["Komponen","Bulan ini","% Omzet","Bulan lalu","Perubahan"],
+      LR.map(r=>{ const c = lrChange(r.cur, r.prev); return [pdfTxt(r.label), fmtRp(r.cur), fmtPct(M.omzet?r.cur/M.omzet*100:0), pv?fmtRp(r.prev):"-", c==null?"-":fmtPct(c,true)]; }),
+      [null,"right","right","right","right"],
+      { didParseCell:d=>{ if(d.section==="body" && /^LABA/.test(String(d.row.raw[0]))){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=[243,232,220]; } } });
+    const beTxt = lrBreakEven(M);
+    if(beTxt){ const bl = doc.splitTextToSize(pdfTxt(beTxt), W-ML*2); ensure(bl.length*12+6); doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(30,36,51); doc.text(bl, ML, y-8); y += bl.length*12+4; }
     // Perbandingan
     title("Perbandingan dengan "+pv.label);
     const cmp = (n,a,b,money)=>{ const c = chg(a,b); return [n, money?fmtRp(a):String(a), money?fmtRp(b):String(b), money?fmtRp(a-b):String(a-b), c==null?"-":fmtPct(c,true)]; };
@@ -4702,6 +4757,12 @@ function downloadLaporanBulananPDF(){
     title("Kinerja Kasir");
     table(["Kasir","Transaksi","Cup","Omzet","Rata-rata"],
       Object.entries(M.kasir).sort((a,b)=>b[1].total-a[1].total).map(([n,d])=>[pdfTxt(n), String(d.count), String(d.cup), fmtRp(d.total), fmtRp(d.count?d.total/d.count:0)]), [null,"right","right","right","right"]);
+    const shM = Object.values(shifts||{}).filter(s=>s && s.status==="closed" && (s.date||"").slice(0,7)===M.ym);
+    if(shM.length){
+      title("Rekap Shift Kasir");
+      const byK = {}; shM.forEach(s=>{ const k = s.kasirName||"-"; if(!byK[k]) byK[k] = {n:0, diff:0}; byK[k].n++; byK[k].diff += Number(s.diff)||0; });
+      table(["Kasir","Jumlah shift","Total selisih kas"], Object.entries(byK).map(([k,d])=>[pdfTxt(k), String(d.n), fmtRp(d.diff)]), [null,"right","right"]);
+    }
     // Piutang
     if(M.piutangCount>0){
       title("Piutang Belum Lunas (transaksi bulan ini)");
@@ -4898,6 +4959,348 @@ function bmAddToOrder(id){
 })();
 function bmRefreshData(){ if(currentView==="bukumenu"){ bmBuild(); renderBukuMenu(); } else { bmPages = []; } }
 
+
+
+/* =========================================================
+   V2.1 — SHIFT KASIR, STOK BAHAN (otomatis dari resep), LABA RUGI
+========================================================= */
+let shifts = {}, bahan = {}, bahanLog = {};
+let shiftMonthSel = "";
+const v3dt = ts => ts ? new Date(ts).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "-";
+const v3val = id => { const e = document.getElementById(id); return e ? e.value : ""; };
+const v3card = (cls, ic, lbl, val, sub) => `<div class="card statCard sc-color ${cls}"><div class="ic">${ic}</div><div class="lbl">${lbl}</div><div class="val" style="font-size:20px;">${val}</div><div class="sub">${sub||""}</div></div>`;
+
+function bindV3Listeners(){
+  if(!currentUser) return;
+  const isAdm = currentUser.role==="admin";
+  const q = isAdm ? db.ref("shifts").orderByChild("openTs").limitToLast(400)
+                  : db.ref("shifts").orderByChild("kasirUid").equalTo(currentUser.uid);
+  q.on("value", snap=>{ shifts = snap.val()||{}; sched("shf", ()=>{ if(currentView==="shift") renderShift(); if(currentView==="bulanan") renderBulanan(); }); }, onFirebaseErr("shift kasir"));
+  db.ref("transactions").on("value", ()=> sched("v3trx", ()=>{ if(currentView==="shift") renderShift(); if(currentView==="bahan") renderBahan(); }, 500));
+  if(!isAdm) return;
+  db.ref("bahan").on("value", snap=>{ bahan = snap.val()||{}; sched("bhn", ()=>{ fillBahanDL(); if(currentView==="bahan") renderBahan(); if(currentView==="bulanan") renderBulanan(); }); }, onFirebaseErr("stok bahan"));
+  db.ref("bahan_log").on("value", snap=>{ bahanLog = snap.val()||{}; sched("bhl", ()=>{ if(currentView==="bahan") renderBahan(); if(currentView==="bulanan") renderBulanan(); }); }, onFirebaseErr("riwayat bahan"));
+}
+function fillBahanDL(){
+  const dl = document.getElementById("bahanDL"); if(!dl) return;
+  dl.innerHTML = Object.values(bahan).filter(Boolean).map(b=>`<option value="${xe(b.name)}"></option>`).join("");
+}
+
+/* ---------------- SHIFT KASIR ---------------- */
+function myOpenShift(){
+  if(!currentUser) return null;
+  const l = Object.entries(shifts).filter(([,s])=>s && s.kasirUid===currentUser.uid && s.status==="open").sort((a,b)=>(b[1].openTs||0)-(a[1].openTs||0));
+  return l.length ? {id:l[0][0], ...l[0][1]} : null;
+}
+function shiftGate(){
+  if(!settings.requireShift) return true;
+  if(myOpenShift()) return true;
+  toast("Buka kasir dulu di menu Shift Kasir sebelum membuat transaksi.", "err");
+  return false;
+}
+function shiftSummary(sh, endTs){
+  const end = endTs || Date.now();
+  const S = {cash:0, qris:0, tagihan:0, trx:0, voidN:0, voidTotal:0, lunasCash:0, lunasOther:0, total:0};
+  Object.values(allTransactions||{}).forEach(t=>{
+    if(!t) return;
+    const ts = t.timestamp||0;
+    if(t.kasirUid===sh.kasirUid && ts>=sh.openTs && ts<=end){
+      if(t.status==="void"){ S.voidN++; S.voidTotal += t.total||0; }
+      else {
+        S.trx++; S.total += t.total||0;
+        if(t.payMethod==="Cash") S.cash += t.total||0; else if(t.payMethod==="QRIS") S.qris += t.total||0; else S.tagihan += t.total||0;
+      }
+    }
+    if(t.status!=="void" && t.payMethod==="Tagihan" && t.lunas && t.lunasBy===sh.kasirName && (t.lunasAt||0)>=sh.openTs && (t.lunasAt||0)<=end){
+      if(t.lunasMethod==="Cash") S.lunasCash += t.total||0; else S.lunasOther += t.total||0;
+    }
+  });
+  S.expected = (Number(sh.openCash)||0) + S.cash + S.lunasCash;
+  return S;
+}
+function shiftRows(S, sh){
+  const r = (a,b,bold)=>`<div class="shiftRow"${bold?' style="font-weight:800;"':''}><span>${a}</span><b>${b}</b></div>`;
+  return r("Modal awal laci", fmtRp(sh.openCash)) + r("Penjualan tunai", fmtRp(S.cash)) + r("Pelunasan tagihan tunai", fmtRp(S.lunasCash))
+    + r("Penjualan QRIS", fmtRp(S.qris)) + r("Penjualan tagihan (belum lunas)", fmtRp(S.tagihan))
+    + r("Transaksi / void", S.trx+" / "+S.voidN) + r("Uang seharusnya di laci", fmtRp(S.expected), true);
+}
+function renderShift(){
+  const el = document.getElementById("shiftBody"); if(!el || !currentUser) return;
+  const my = myOpenShift();
+  let h = "";
+  if(!my){
+    h = `<div class="card" style="max-width:560px;margin-bottom:16px;">
+      <h3 style="margin-top:0;font-family:var(--font-display);">💵 Buka Kasir</h3>
+      <p style="font-size:13px;color:var(--cream-dim);margin:0 0 12px;">Hitung uang tunai (modal kembalian) yang ada di laci, lalu isi di bawah. Saat tutup, aplikasi membandingkan uang yang kamu hitung dengan catatan penjualan tunai.</p>
+      <div class="field"><label>Uang modal awal di laci (Rp)</label><input type="number" id="shOpenCash" min="0" placeholder="0"></div>
+      <button class="btn btn-primary" onclick="openShift()">Buka Kasir</button></div>`;
+  } else {
+    const S = shiftSummary(my), old = Date.now()-my.openTs > 18*3600000;
+    h = `<div class="card" style="max-width:560px;margin-bottom:16px;">
+      <h3 style="margin-top:0;font-family:var(--font-display);">🟢 Kasir Sedang Buka</h3>
+      <div style="font-size:12.5px;color:var(--cream-faint);margin-bottom:8px;">${xe(my.kasirName)} · dibuka ${v3dt(my.openTs)}</div>
+      ${old?`<div class="bulWarn" style="margin-bottom:10px;">⚠️ Shift ini sudah terbuka lebih dari 18 jam. Tutup dulu jika sudah selesai.</div>`:""}
+      ${shiftRows(S, my)}
+      <button class="btn btn-primary" style="margin-top:14px;" onclick="openCloseShiftModal('${my.id}')">🔒 Tutup Kasir</button></div>`;
+  }
+  el.innerHTML = h;
+  if(!shiftMonthSel) shiftMonthSel = todayStr().slice(0,7);
+  const mi = document.getElementById("shiftMonth"); if(mi) mi.value = shiftMonthSel;
+  const isAdm = currentUser.role==="admin", tol = Number(settings.shiftTol)||0;
+  const list = Object.entries(shifts).filter(([,s])=>s && (s.date||"").slice(0,7)===shiftMonthSel && (isAdm || s.kasirUid===currentUser.uid)).sort((a,b)=>(b[1].openTs||0)-(a[1].openTs||0));
+  let totDiff = 0;
+  document.getElementById("shiftHist").innerHTML = list.map(([id,s])=>{
+    const closed = s.status==="closed", d = Number(s.diff)||0; if(closed) totDiff += d;
+    const dc = !closed ? "-" : `<span class="badge ${Math.abs(d)<=tol?"badge-ok":"badge-void"}">${d>0?"+":""}${fmtRp(d)}</span>`;
+    const act = (!closed && isAdm && s.kasirUid!==currentUser.uid) ? `<button class="btn btn-ghost btn-sm" onclick="openCloseShiftModal('${id}')">Tutup paksa</button>` : "";
+    return `<tr><td>${xe(s.kasirName||"-")}</td><td class="mono">${v3dt(s.openTs)}</td><td class="mono">${closed?v3dt(s.closeTs):"-"}</td><td class="mono">${fmtRp(s.openCash)}</td><td class="mono">${closed?fmtRp(s.expectedCash):"-"}</td><td class="mono">${closed?fmtRp(s.countedCash):"-"}</td><td>${dc}</td><td>${closed?'<span class="badge badge-ok">Ditutup</span>':'<span class="badge badge-admin">Terbuka</span>'}</td><td>${act}</td></tr>`;
+  }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--cream-faint);">Belum ada shift pada bulan ini.</td></tr>`;
+  document.getElementById("shiftFoot").innerHTML = list.length ? `<tr style="font-weight:700;"><td colspan="6">Total selisih kas (shift ditutup)</td><td class="mono" colspan="3">${totDiff>0?"+":""}${fmtRp(totDiff)}</td></tr>` : "";
+}
+function openShift(){
+  if(myOpenShift()){ toast("Shift kamu masih terbuka.", "err"); return; }
+  const raw = v3val("shOpenCash"), cash = Number(raw);
+  if(raw==="" || !(cash>=0)){ toast("Isi uang modal awal (boleh 0).", "err"); return; }
+  db.ref("shifts").push({ kasirUid:currentUser.uid, kasirName:currentUser.name, date:todayStr(), openTs:Date.now(), openCash:cash, status:"open" })
+    .then(()=>{ toast("Kasir dibuka. Selamat bekerja!", "ok"); logActivity("buka_kasir", "Modal "+fmtRp(cash)); })
+    .catch(e=>toast("Gagal membuka kasir: "+(e.message||e.code), "err"));
+}
+function openCloseShiftModal(id){
+  const sh = shifts[id]; if(!sh) return;
+  const s = {id, ...sh}, S = shiftSummary(s);
+  const body = `${shiftRows(S, s)}
+    <div class="field" style="margin-top:12px;"><label>Uang tunai yang kamu hitung di laci (Rp)</label><input type="number" id="shCounted" min="0" placeholder="0" oninput="shiftDiffPreview(${S.expected})"></div>
+    <div id="shDiffPrev" style="font-size:13px;font-weight:700;margin-bottom:8px;"></div>
+    <div class="field"><label>Catatan (opsional)</label><input id="shNote" maxlength="200" placeholder="mis. ada kembalian ditalangi"></div>`;
+  openModal("Tutup Kasir", body, [{label:"Batal",cls:"btn-ghost",onclick:"closeModal()"},{label:"Tutup Kasir",cls:"btn-primary",onclick:`closeShift('${id}')`}]);
+}
+function shiftDiffPreview(expected){
+  const raw = v3val("shCounted"), el = document.getElementById("shDiffPrev"); if(!el) return;
+  if(raw===""){ el.textContent=""; return; }
+  const d = Number(raw)-expected, tol = Number(settings.shiftTol)||0;
+  el.style.color = Math.abs(d)<=tol ? "var(--success)" : "var(--danger)";
+  el.textContent = d===0 ? "Pas, tidak ada selisih." : (d>0?"Lebih ":"Kurang ")+fmtRp(Math.abs(d));
+}
+function closeShift(id){
+  const sh = shifts[id]; if(!sh) return;
+  const raw = v3val("shCounted"), counted = Number(raw);
+  if(raw==="" || !(counted>=0)){ toast("Isi uang tunai yang kamu hitung.", "err"); return; }
+  const S = shiftSummary({id, ...sh}), now = Date.now(), note = v3val("shNote").trim().slice(0,200);
+  const upd = { status:"closed", closeTs:now, closeBy:currentUser.name, countedCash:counted, expectedCash:S.expected, diff:counted-S.expected,
+    cashSales:S.cash, qrisSales:S.qris, tagihanSales:S.tagihan, lunasCash:S.lunasCash, trxCount:S.trx, voidCount:S.voidN };
+  if(note) upd.note = note;
+  db.ref("shifts/"+id).update(upd).then(()=>{
+    logActivity("tutup_kasir", "Selisih "+fmtRp(upd.diff));
+    const txt = `*Tutup Kasir ${settings.storeName||""}*\n${sh.kasirName} · ${v3dt(sh.openTs)} - ${v3dt(now)}\nModal: ${fmtRp(sh.openCash)}\nTunai: ${fmtRp(S.cash)}\nQRIS: ${fmtRp(S.qris)}\nTagihan: ${fmtRp(S.tagihan)}\nTransaksi: ${S.trx} (void ${S.voidN})\nSeharusnya di laci: ${fmtRp(S.expected)}\nDihitung: ${fmtRp(counted)}\nSelisih: ${upd.diff>0?"+":""}${fmtRp(upd.diff)}`+(note?`\nCatatan: ${note}`:"");
+    const tol = Number(settings.shiftTol)||0, ok = Math.abs(upd.diff)<=tol;
+    openModal("Kasir Ditutup", `<div style="text-align:center;font-size:44px;">${ok?"✅":"⚠️"}</div><div style="text-align:center;font-weight:800;font-size:16px;margin:6px 0 12px;">${upd.diff===0?"Pas, tidak ada selisih":(upd.diff>0?"Lebih ":"Kurang ")+fmtRp(Math.abs(upd.diff))}</div>${shiftRows(S, sh)}`,
+      [{label:"Tutup",cls:"btn-ghost",onclick:"closeModal()"},{label:"Kirim WA",cls:"btn-primary",onclick:`window.open('https://wa.me/?text=${encodeURIComponent(txt).replace(/'/g,"%27")}','_blank')`}]);
+  }).catch(e=>toast("Gagal menutup kasir: "+(e.message||e.code), "err"));
+}
+
+/* ---------------- STOK BAHAN (otomatis dari resep) ---------------- */
+const normName = s => String(s||"").trim().toLowerCase().replace(/\s+/g," ");
+const UNIT_FAM = { gr:["m",1], g:["m",1], kg:["m",1000], ml:["v",1], liter:["v",1000], l:["v",1000] };
+function unitFactor(from, to){
+  from = normName(from); to = normName(to); if(from===to) return 1;
+  const a = UNIT_FAM[from], b = UNIT_FAM[to]; return (a && b && a[0]===b[0]) ? a[1]/b[1] : null;
+}
+function buildUsageMap(){
+  const idx = {}; Object.entries(bahan).forEach(([id,b])=>{ if(b) idx[normName(b.name)] = id; });
+  const map = {}, issues = { noProduct:[], noBahan:{}, unit:[] };
+  Object.values(recipes||{}).forEach(r=>{
+    if(!r) return;
+    const yld = Number(r.yield)||1, links = [];
+    toArr(r.ingredients).forEach(ing=>{
+      const bid = idx[normName(ing.name)];
+      if(!bid){ issues.noBahan[normName(ing.name)] = ing.name; return; }
+      const f = unitFactor(ing.unit||"", bahan[bid].unit||"");
+      if(f==null){ issues.unit.push(r.name+": "+ing.name+" ("+(ing.unit||"-")+" vs "+(bahan[bid].unit||"-")+")"); return; }
+      links.push({ bid, qty:(Number(ing.qty)||0)*f/yld });
+    });
+    if(!r.productId || !products[r.productId]){ if(links.length) issues.noProduct.push(r.name); return; }
+    if(!map[r.productId]) map[r.productId] = links;
+  });
+  return { map, issues };
+}
+function computeBahanStock(){
+  const U = buildUsageMap(), d14 = Date.now()-14*86400000;
+  const used = {}, used14 = {}, masuk = {}, buang = {};
+  Object.keys(bahan).forEach(id=>{ used[id]=0; used14[id]=0; masuk[id]=0; buang[id]=0; });
+  Object.values(allTransactions||{}).forEach(t=>{
+    if(!t || t.status==="void") return;
+    const ts = t.timestamp||0;
+    (t.items||[]).forEach(i=>{
+      const L = U.map[i.productId]; if(!L) return;
+      L.forEach(l=>{ const b = bahan[l.bid]; if(!b || ts<=(b.baseTs||0)) return; const q = l.qty*(i.qty||0); used[l.bid] += q; if(ts>=d14) used14[l.bid] += q; });
+    });
+  });
+  Object.values(bahanLog||{}).forEach(g=>{
+    if(!g) return; const b = bahan[g.bahanId]; if(!b || (g.ts||0)<=(b.baseTs||0)) return;
+    if(g.type==="masuk") masuk[g.bahanId] += g.qty||0; else if(g.type==="buang") buang[g.bahanId] += g.qty||0;
+  });
+  const rows = {};
+  Object.entries(bahan).forEach(([id,b])=>{
+    if(!b) return;
+    const stock = Math.round(((Number(b.baseQty)||0) + masuk[id] - buang[id] - used[id])*100)/100, rate = used14[id]/14, min = Number(b.min)||0;
+    rows[id] = { stock, used:used[id], rate, days: rate>0 ? stock/rate : null, min, minus: stock<0, empty: stock===0, low: min>0 && stock<=min };
+  });
+  return { rows, issues:U.issues };
+}
+function renderBahan(){
+  const body = document.getElementById("bhBody"); if(!body) return;
+  const C = computeBahanStock(), q = normName(v3val("bhSearch"));
+  const all = Object.entries(bahan).filter(([,b])=>b).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
+  const nLow = all.filter(([id])=>C.rows[id].low||C.rows[id].empty).length, nMin = all.filter(([id])=>C.rows[id].minus).length;
+  const val = all.reduce((s,[id,b])=>s+Math.max(0,C.rows[id].stock)*(Number(b.price)||0),0);
+  document.getElementById("bhKpi").innerHTML = v3card("sc1","🧂","Jumlah Bahan",all.length,"terdaftar") + v3card("sc3","⚠️","Hampir / Sudah Habis",nLow,"perlu belanja") + v3card("sc7","❓","Stok Minus",nMin,"cek resep / lakukan opname") + v3card("sc4","💰","Nilai Stok",fmtRp(val),"stok x harga/unit");
+  const I = C.issues, nb = Object.values(I.noBahan);
+  let iss = "";
+  if(I.noProduct.length) iss += `<li>Resep belum ditautkan ke menu (pemakaian tidak terhitung): <b>${I.noProduct.map(xe).join(", ")}</b></li>`;
+  if(I.unit.length) iss += `<li>Satuan resep berbeda dengan satuan bahan: <b>${I.unit.slice(0,8).map(xe).join("; ")}</b></li>`;
+  if(nb.length && all.length) iss += `<li>Bahan di resep yang belum terdaftar (${nb.length}): ${nb.slice(0,12).map(xe).join(", ")}${nb.length>12?" …":""}. Klik "Buat dari Buku Resep".</li>`;
+  document.getElementById("bhIssues").innerHTML = iss ? `<div class="card" style="margin-bottom:16px;"><h3 style="margin-top:0;font-family:var(--font-display);">Perlu Dirapikan</h3><ul class="insightList">${iss}</ul></div>` : "";
+  const list = all.filter(([,b])=>!q || normName(b.name).includes(q));
+  body.innerHTML = list.map(([id,b])=>{
+    const R = C.rows[id];
+    const st = R.minus ? `<span class="badge badge-void">Minus</span>` : R.empty ? `<span class="badge badge-void">Habis</span>` : R.low ? `<span class="badge badge-admin">Hampir habis</span>` : `<span class="badge badge-ok">Aman</span>`;
+    const est = R.days==null ? "-" : R.days<=0 ? "0 hari" : (R.days>=100 ? ">100 hari" : Math.round(R.days)+" hari");
+    return `<tr><td><b>${xe(b.name)}</b></td><td class="mono" style="${R.minus||R.empty?'color:var(--danger);font-weight:700;':R.low?'color:#b45309;font-weight:700;':''}">${fmtQty(R.stock)} ${xe(b.unit||"")}</td><td class="mono">${fmtQty(R.min)}</td><td class="mono">${est}</td><td class="mono">${b.price?fmtRp(b.price):"-"}</td><td>${st}</td>
+      <td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm" onclick="openTerimaBahan('${id}')">＋ Terima</button> <button class="btn btn-ghost btn-sm" onclick="openOpnameBahan('${id}')">✓ Opname</button> <button class="btn btn-ghost btn-sm" onclick="openBuangBahan('${id}')">🗑 Buang</button> <button class="btn btn-ghost btn-sm" onclick="openBahanForm('${id}')">✎</button></td></tr>`;
+  }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--cream-faint);padding:18px;">${all.length?"Tidak ada bahan yang cocok.":"Belum ada bahan. Klik “Buat dari Buku Resep” atau “+ Tambah Bahan”."}</td></tr>`;
+  const TL = {masuk:"Terima", buang:"Dibuang", opname:"Opname"};
+  document.getElementById("bhLogBody").innerHTML = Object.values(bahanLog||{}).filter(Boolean).sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,40).map(g=>{
+    const b = bahan[g.bahanId], u = b?b.unit:"";
+    const q2 = g.type==="opname" ? fmtQty(g.qty)+" "+xe(u)+" (selisih "+(g.diff>0?"+":"")+fmtQty(g.diff||0)+")" : (g.type==="buang"?"-":"+")+fmtQty(g.qty)+" "+xe(u);
+    return `<tr><td class="mono">${v3dt(g.ts)}</td><td>${xe(g.bahanName||(b&&b.name)||"-")}</td><td>${TL[g.type]||xe(g.type)}</td><td class="mono">${q2}</td><td>${xe(g.note||"")}</td><td>${xe(g.by||"")}</td></tr>`;
+  }).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--cream-faint);">Belum ada riwayat.</td></tr>`;
+}
+function openBahanForm(id){
+  const b = id ? bahan[id] : null;
+  const body = `<div class="formGrid">
+    <div class="field full"><label>Nama bahan (samakan dengan nama di Buku Resep)</label><input id="fBhName" maxlength="80" value="${xe(b?b.name:"")}" placeholder="mis. Susu Fresh Milk"></div>
+    <div class="field"><label>Satuan</label><select id="fBhUnit" ${b?"disabled":""}>${RECIPE_UNITS.map(u=>`<option ${b&&b.unit===u?"selected":""}>${xe(u)}</option>`).join("")}</select></div>
+    <div class="field"><label>Batas minimum stok</label><input type="number" id="fBhMin" min="0" step="any" value="${b?(b.min||0):""}" placeholder="0"></div>
+    <div class="field"><label>Harga per satuan (Rp)</label><input type="number" id="fBhPrice" min="0" step="any" value="${b?(b.price||""):""}" placeholder="0"></div>
+    ${b?"":`<div class="field"><label>Stok awal saat ini</label><input type="number" id="fBhQty" min="0" step="any" placeholder="0"></div>`}
+  </div>`;
+  openModal(b?"Ubah Bahan":"Tambah Bahan", body, [{label:"Batal",cls:"btn-ghost",onclick:"closeModal()"},{label:"Simpan",cls:"btn-primary",onclick:`saveBahan('${id||""}')`}]);
+}
+function saveBahan(id){
+  const name = v3val("fBhName").trim(); if(!name){ toast("Nama bahan wajib diisi.", "err"); return; }
+  const dup = Object.entries(bahan).find(([k,b])=>b && normName(b.name)===normName(name) && k!==id);
+  if(dup){ toast("Bahan dengan nama itu sudah ada.", "err"); return; }
+  const data = { name, min:Math.max(0,Number(v3val("fBhMin"))||0), price:Math.max(0,Number(v3val("fBhPrice"))||0) };
+  let p;
+  if(id){ p = db.ref("bahan/"+id).update(data); }
+  else { data.unit = v3val("fBhUnit"); data.baseQty = Math.max(0,Number(v3val("fBhQty"))||0); data.baseTs = Date.now(); data.createdAt = Date.now(); p = db.ref("bahan").push(data); }
+  p.then(()=>{ closeModal(); toast("Bahan disimpan.", "ok"); logActivity(id?"ubah_bahan":"tambah_bahan", name); }).catch(e=>toast("Gagal: "+(e.message||e.code), "err"));
+}
+function bahanFromRecipes(){
+  const have = {}; Object.values(bahan).forEach(b=>{ if(b) have[normName(b.name)] = 1; });
+  const add = {};
+  Object.values(recipes||{}).forEach(r=>{ if(!r) return; toArr(r.ingredients).forEach(i=>{
+    const k = normName(i.name); if(!k || have[k] || add[k]) return;
+    const qty = Number(i.qty)||0, cost = Number(i.cost)||0;
+    add[k] = { name:String(i.name).trim().slice(0,80), unit:i.unit||"gr", min:0, price: qty>0 ? Math.round(cost/qty*100)/100 : 0, baseQty:0, baseTs:Date.now(), createdAt:Date.now() };
+  }); });
+  const keys = Object.keys(add); if(!keys.length){ toast("Semua bahan di Buku Resep sudah terdaftar.", "ok"); return; }
+  if(!confirm(keys.length+" bahan baru akan dibuat dari Buku Resep dengan stok awal 0 (harga per satuan diambil dari biaya resep). Lanjutkan?")) return;
+  const ups = {}; keys.forEach(k=>{ ups["bahan/"+db.ref("bahan").push().key] = add[k]; });
+  db.ref().update(ups).then(()=>{ toast(keys.length+" bahan dibuat. Sekarang lakukan Opname untuk mengisi stok awal.", "ok"); logActivity("bahan_dari_resep", keys.length+" bahan"); }).catch(e=>toast("Gagal: "+(e.message||e.code), "err"));
+}
+function logBase(id, type, qty, note){
+  const b = bahan[id]; const o = { bahanId:id, bahanName:b.name, type, qty, ts:Date.now(), by:currentUser.name, price:Number(b.price)||0 };
+  if(note) o.note = String(note).slice(0,200); return o;
+}
+function openTerimaBahan(id){
+  const b = bahan[id]; if(!b) return;
+  openModal("Terima Barang — "+xe(b.name), `<div class="formGrid">
+    <div class="field"><label>Jumlah masuk (${xe(b.unit)})</label><input type="number" id="fTrQty" min="0" step="any" placeholder="0"></div>
+    <div class="field"><label>Total harga beli (Rp, opsional)</label><input type="number" id="fTrCost" min="0" placeholder="0"></div>
+    <div class="field full"><label>Catatan / supplier</label><input id="fTrNote" maxlength="200"></div>
+    <div class="field full"><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="fTrExp" checked> Catat sebagai biaya “Bahan Baku” bulan ini &amp; perbarui harga per satuan</label></div></div>`,
+    [{label:"Batal",cls:"btn-ghost",onclick:"closeModal()"},{label:"Simpan",cls:"btn-primary",onclick:`saveTerima('${id}')`}]);
+}
+function saveTerima(id){
+  const b = bahan[id], qty = Number(v3val("fTrQty")), cost = Number(v3val("fTrCost"))||0;
+  if(!(qty>0)){ toast("Jumlah harus lebih dari 0.", "err"); return; }
+  const lg = logBase(id, "masuk", qty, v3val("fTrNote").trim()); if(cost>0) lg.cost = cost;
+  const ups = {}; ups["bahan_log/"+db.ref("bahan_log").push().key] = lg;
+  if(cost>0 && document.getElementById("fTrExp").checked){
+    const d = todayStr(); lg.price = Math.round(cost/qty*100)/100;
+    ups["bahan/"+id+"/price"] = lg.price;
+    ups["monthly_expenses/"+d.slice(0,7)+"/"+db.ref("monthly_expenses/"+d.slice(0,7)).push().key] = { date:d, category:"Bahan Baku", name:("Beli "+b.name+" "+fmtQty(qty)+" "+b.unit).slice(0,120), amount:cost, by:currentUser.name, ts:Date.now() };
+  }
+  db.ref().update(ups).then(()=>{ closeModal(); toast("Stok masuk dicatat.", "ok"); logActivity("terima_bahan", b.name+" +"+qty); }).catch(e=>toast("Gagal: "+(e.message||e.code), "err"));
+}
+function openBuangBahan(id){
+  const b = bahan[id]; if(!b) return;
+  openModal("Buang / Rusak — "+xe(b.name), `<div class="formGrid"><div class="field"><label>Jumlah (${xe(b.unit)})</label><input type="number" id="fBgQty" min="0" step="any" placeholder="0"></div>
+    <div class="field"><label>Alasan</label><input id="fBgNote" maxlength="200" placeholder="mis. basi, tumpah"></div></div>`,
+    [{label:"Batal",cls:"btn-ghost",onclick:"closeModal()"},{label:"Simpan",cls:"btn-primary",onclick:`saveBuang('${id}')`}]);
+}
+function saveBuang(id){
+  const qty = Number(v3val("fBgQty")); if(!(qty>0)){ toast("Jumlah harus lebih dari 0.", "err"); return; }
+  db.ref("bahan_log").push(logBase(id, "buang", qty, v3val("fBgNote").trim())).then(()=>{ closeModal(); toast("Pembuangan dicatat.", "ok"); logActivity("buang_bahan", bahan[id].name+" -"+qty); }).catch(e=>toast("Gagal: "+(e.message||e.code), "err"));
+}
+function openOpnameBahan(id){
+  const b = bahan[id]; if(!b) return; const R = computeBahanStock().rows[id];
+  openModal("Opname — "+xe(b.name), `<p style="font-size:13px;color:var(--cream-dim);margin:0 0 10px;">Stok menurut sistem: <b>${fmtQty(R.stock)} ${xe(b.unit)}</b>. Hitung stok fisik sebenarnya lalu isi di bawah. Hitungan ini menjadi titik awal baru.</p>
+    <div class="formGrid"><div class="field"><label>Stok fisik (${xe(b.unit)})</label><input type="number" id="fOpQty" min="0" step="any" placeholder="0"></div>
+    <div class="field"><label>Catatan</label><input id="fOpNote" maxlength="200"></div></div>`,
+    [{label:"Batal",cls:"btn-ghost",onclick:"closeModal()"},{label:"Simpan Opname",cls:"btn-primary",onclick:`saveOpname('${id}',${R.stock})`}]);
+}
+function saveOpname(id, sys){
+  const raw = v3val("fOpQty"), qty = Number(raw); if(raw==="" || !(qty>=0)){ toast("Isi stok fisik.", "err"); return; }
+  const lg = logBase(id, "opname", qty, v3val("fOpNote").trim()); lg.diff = Math.round((qty-sys)*100)/100;
+  const ups = {}; ups["bahan_log/"+db.ref("bahan_log").push().key] = lg; ups["bahan/"+id+"/baseQty"] = qty; ups["bahan/"+id+"/baseTs"] = lg.ts;
+  db.ref().update(ups).then(()=>{ closeModal(); toast("Opname disimpan.", "ok"); logActivity("opname_bahan", bahan[id].name+" "+qty); }).catch(e=>toast("Gagal: "+(e.message||e.code), "err"));
+}
+
+/* ---------------- LAPORAN LABA RUGI ---------------- */
+function lrAdjust(ym){
+  let susut = 0, selKas = 0;
+  Object.values(bahanLog||{}).forEach(g=>{
+    if(!g || !g.ts || ymdLocal(new Date(g.ts)).slice(0,7)!==ym) return;
+    const pr = Number(g.price)||0;
+    if(g.type==="buang") susut += (g.qty||0)*pr; else if(g.type==="opname") susut += -(g.diff||0)*pr;
+  });
+  Object.values(shifts||{}).forEach(s=>{ if(s && s.status==="closed" && (s.date||"").slice(0,7)===ym) selKas += Number(s.diff)||0; });
+  return { susut:Math.round(susut), selKas };
+}
+function lrRows(M){
+  const P = M.prev, A = lrAdjust(M.ym), PA = P ? lrAdjust(P.ym) : {susut:0, selKas:0};
+  const rows = [], add = (label, cur, prev)=>rows.push({label, cur, prev});
+  add("Omzet (transaksi lunas)", M.omzet, P?P.omzet:0);
+  add("HPP (harga pokok penjualan)", -M.hpp, P?-P.hpp:0);
+  add("LABA KOTOR", M.gross, P?P.gross:0);
+  const cats = Array.from(new Set(Object.keys(M.expByCat).concat(P?Object.keys(P.expByCat):[])));
+  cats.sort((a,b)=>(M.expByCat[b]||0)-(M.expByCat[a]||0)).forEach(c=> add("Biaya: "+c, -(M.expByCat[c]||0), P?-((P.expByCat||{})[c]||0):0));
+  if(!cats.length) add("Biaya operasional (belum diinput)", 0, 0);
+  add("LABA OPERASIONAL", M.gross-M.expTotal, P?P.gross-P.expTotal:0);
+  if(A.susut || PA.susut) add("Susut & selisih stok bahan", -A.susut, -PA.susut);
+  if(A.selKas || PA.selKas) add("Selisih kas kasir", A.selKas, PA.selKas);
+  add("LABA BERSIH", M.gross-M.expTotal-A.susut+A.selKas, P?P.gross-P.expTotal-PA.susut+PA.selKas:0);
+  return rows;
+}
+function lrChange(cur, prev){ return prev ? (cur-prev)/Math.abs(prev)*100 : null; }
+function lrBreakEven(M){
+  if(!(M.omzet>0)) return null;
+  if(!(M.expTotal>0)) return "Biaya operasional bulan ini belum diinput, jadi titik impas belum bisa dihitung.";
+  if(!(M.grossMargin>0)) return "Margin kotor belum positif, titik impas belum bisa dihitung. Lengkapi Harga Modal atau resep.";
+  const be = M.expTotal/(M.grossMargin/100), ok = M.omzet>=be;
+  return "Titik impas (omzet minimum agar biaya operasional tertutup) sekitar "+fmtRp(be)+" per bulan. Omzet bulan ini "+(ok?"sudah melewati":"belum mencapai")+" titik impas ("+fmtPct(M.omzet/be*100)+")."+(M.hppCoverage<80?" Perkiraan kasar karena harga modal belum lengkap.":"");
+}
+function renderLabaRugi(M){
+  const el = document.getElementById("bulLR"); if(!el) return;
+  const pv = M.prev;
+  el.innerHTML = lrRows(M).map(r=>{
+    const c = lrChange(r.cur, r.prev), b = /^LABA/.test(r.label);
+    return `<tr style="${b?"font-weight:700;background:var(--surface-2);":""}"><td>${xe(r.label)}</td><td class="mono">${fmtRp(r.cur)}</td><td class="mono">${fmtPct(M.omzet?r.cur/M.omzet*100:0)}</td><td class="mono">${pv?fmtRp(r.prev):"-"}</td><td class="mono">${c==null?"-":fmtPct(c,true)}</td></tr>`;
+  }).join("");
+  document.getElementById("bulLRNote").textContent = lrBreakEven(M)||"";
+}
 
 </script>
 </body>
