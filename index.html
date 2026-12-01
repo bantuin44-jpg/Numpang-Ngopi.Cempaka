@@ -1533,7 +1533,6 @@ auth.onAuthStateChanged(user => {
       auth.signOut();
     });
   } else {
-    if(currentUser) unbindListeners();
     currentUser = null;
     document.getElementById("appShell").classList.remove("active");
     document.getElementById("loginView").classList.remove("hidden");
@@ -1563,18 +1562,7 @@ function mapAuthErr(err){
   if(c.includes("invalid-email")) return "Format email tidak valid.";
   return "Login gagal: " + (err.message||c);
 }
-const LISTEN_PATHS = ["categories","products","users","transactions","active_tables","stock_movements","settings","kitchen_orders","kitchen_bell","radio_presence","recipes","monthly_expenses","public_menu/open"];
-function unbindListeners(){
-  LISTEN_PATHS.forEach(p=>{ try{ db.ref(p).off(); }catch(e){} });
-  try{ if(window._onlQuery){ window._onlQuery.off(); window._onlQuery = null; } }catch(e){}
-  radioPresenceRef = null; radioMembers = {};
-  if(kdsAlarmTimer){ clearInterval(kdsAlarmTimer); kdsAlarmTimer = null; }
-  if(onlAlarmTimer){ clearInterval(onlAlarmTimer); onlAlarmTimer = null; }
-  if(onlTitleTimer){ clearInterval(onlTitleTimer); onlTitleTimer = null; document.title = BASE_TITLE; }
-  onlLoaded = false; onlineOrders = {}; kitchenOrders = {};
-  allTransactions = {}; recipes = {}; monthlyExpenses = {}; activeTables = {};
-}
-function doLogout(){ leaveRadio(); unbindListeners(); auth.signOut(); }
+function doLogout(){ leaveRadio(); auth.signOut(); }
 document.getElementById("loginPass")?.addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
 
 /* =========================================================
@@ -1806,7 +1794,6 @@ function changeQty(lineKey, delta){
   if(!item) return;
   item.qty += delta;
   if(item.qty<=0) cart = cart.filter(c=>c.lineKey!==lineKey);
-  if(cart.length===0) pendingOnlineOrderId = null; // keranjang kosong = bukan lagi pesanan online tadi
   renderCart(); renderMenuGrid();
 }
 function clearCart(){ cart=[]; pendingOnlineOrderId=null; document.getElementById("payAmountInput").value=""; document.getElementById("discountInput").value=""; const tn=document.getElementById("tagihanNameInput"); if(tn) tn.value=""; selectedPayMethod="Cash"; buildPayGrid(); orderType="Takeaway"; selectedMeja=null; buildOrderTypeGrid(); renderCart(); renderMenuGrid(); }
@@ -1969,7 +1956,6 @@ function submitTransaction(){
   const dateKey = todayStr().replace(/-/g,"");
   const counterRef = db.ref("counters/"+dateKey);
   counterRef.transaction(cur => (cur||0)+1).then(res=>{
-    if(!res.committed){ toast("Gagal membuat nomor transaksi. Coba lagi.", "err"); return; }
     const seq = res.snapshot.val();
     const trxNo = "TRX-"+dateKey+"-"+pad2(seq).padStart(3,"0");
     const trxRef = db.ref("transactions").push();
@@ -2037,7 +2023,7 @@ function submitTransaction(){
       toast("Transaksi berhasil disimpan.", "ok");
       logActivity("transaksi", trxNo);
     }).catch(err=> toast("Gagal menyimpan transaksi: "+err.message, "err"));
-  }).catch(err=> toast("Gagal membuat nomor transaksi: "+(err.message||err.code), "err"));
+  });
 }
 
 /* =========================================================
@@ -2135,7 +2121,7 @@ function markLunas(id){
     </div>`;
   openModal("Tandai Lunas", body, [
     {label:"Batal", cls:"btn-ghost", onclick:"closeModal()"},
-    {label:"✔ Konfirmasi Lunas", cls:"btn-primary", onclick:`confirmMarkLunas('${id}')`}
+    {label:"✔ Konfirmasi Lunas", cls:"btn-primary", onclick:`confirmMarkLunas("${id}")`}
   ]);
   let lunasMethod = "Cash";
   const wrap = document.getElementById("lunasPayGrid");
@@ -3109,7 +3095,7 @@ function bindKitchenListeners(){
     if(currentView==="dapur") triggerBelFlashAndSiren();
   });
 
-  if(!window._kdsTick) window._kdsTick = setInterval(()=>{ if(currentView==="dapur") renderDapur(); }, 30000);
+  setInterval(()=>{ if(currentView==="dapur") renderDapur(); }, 30000);
 }
 
 function updateKdsAlarmLoop(){
@@ -3221,7 +3207,7 @@ function openStokModal(id){
     <div class="field"><label>Catatan</label><input id="fStokNote" placeholder="Contoh: Restock supplier"></div>`;
   openModal("Sesuaikan Stok — "+p.name, body, [
     {label:"Batal", cls:"btn-ghost", onclick:"closeModal()"},
-    {label:"Simpan", cls:"btn-primary", onclick:`saveStokAdjust('${id}')`}
+    {label:"Simpan", cls:"btn-primary", onclick:`saveStokAdjust("${id}")`}
   ]);
 }
 function saveStokAdjust(id){
@@ -4038,34 +4024,13 @@ function createRadioPeerConnection(peerUid){
     setupRadioSpeakingDetector(peerUid, e.streams[0]);
   };
   pc.onconnectionstatechange = ()=>{
-    const st = pc.connectionState;
-    if(st==="failed"||st==="closed") dropRadioPeer(peerUid, pc);
-    else if(st==="disconnected"){
-      // "disconnected" sering hanya sementara; tunggu dulu sebelum menyerah
-      setTimeout(()=>{ if(radioPeers[peerUid] && radioPeers[peerUid].pc===pc && ["disconnected","failed"].includes(pc.connectionState)) dropRadioPeer(peerUid, pc); }, 6000);
-    }
+    if(["failed","closed","disconnected"].includes(pc.connectionState)) cleanupRadioPeer(peerUid);
   };
   const entry = { pc, offerHandled:false, answerHandled:false, processedCandidates:{} };
   radioPeers[peerUid] = entry;
   return entry;
 }
 
-function dropRadioPeer(peerUid, pc){
-  if(!radioPeers[peerUid] || radioPeers[peerUid].pc!==pc) return;
-  cleanupRadioPeer(peerUid);
-  // yang uid-nya lebih kecil bertugas menyambung ulang
-  if(radioJoined && radioMembers[peerUid] && currentUser.uid < peerUid){
-    setTimeout(()=>{ if(radioJoined && radioMembers[peerUid]) maybeConnectRadioPeer(peerUid); }, 2000);
-  }
-}
-function drainRadioCands(entry){
-  if(!entry || !entry.pc.remoteDescription || !entry.cands) return;
-  Object.keys(entry.cands).forEach(ck=>{
-    if(entry.processedCandidates[ck]) return;
-    entry.processedCandidates[ck] = true;
-    entry.pc.addIceCandidate(new RTCIceCandidate(entry.cands[ck])).catch(()=>{});
-  });
-}
 function handleRadioSignal(fromUid, payload){
   if(!radioJoined || !payload) return;
   let entry = radioPeers[fromUid];
@@ -4073,7 +4038,7 @@ function handleRadioSignal(fromUid, payload){
     if(!entry) entry = createRadioPeerConnection(fromUid);
     entry.offerHandled = true;
     entry.pc.setRemoteDescription(new RTCSessionDescription(payload.offer))
-      .then(()=>{ drainRadioCands(entry); return entry.pc.createAnswer(); })
+      .then(()=> entry.pc.createAnswer())
       .then(answer=> entry.pc.setLocalDescription(answer).then(()=>answer))
       .then(answer=>{
         db.ref("radio_signal/"+fromUid+"/"+currentUser.uid+"/answer").set({ sdp: answer.sdp, type: answer.type });
@@ -4082,11 +4047,14 @@ function handleRadioSignal(fromUid, payload){
   }
   if(payload.answer && entry && !entry.answerHandled){
     entry.answerHandled = true;
-    entry.pc.setRemoteDescription(new RTCSessionDescription(payload.answer)).then(()=>drainRadioCands(entry)).catch(err=> console.error("radio setRemote error", err));
+    entry.pc.setRemoteDescription(new RTCSessionDescription(payload.answer)).catch(err=> console.error("radio setRemote error", err));
   }
   if(payload.candidates && entry){
-    entry.cands = payload.candidates;   // disimpan; baru diproses setelah remoteDescription terpasang
-    drainRadioCands(entry);
+    Object.keys(payload.candidates).forEach(ck=>{
+      if(entry.processedCandidates[ck]) return;
+      entry.processedCandidates[ck] = true;
+      entry.pc.addIceCandidate(new RTCIceCandidate(payload.candidates[ck])).catch(()=>{});
+    });
   }
 }
 
@@ -5047,10 +5015,6 @@ function bmAddToOrder(id){
   }, {passive:true});
   window.addEventListener("resize", debounced(()=>{ if(currentView==="bukumenu" && bmPerPage!==bmPer()){ bmBuild(); renderBukuMenu(); } }, 250));
 })();
-document.addEventListener("fullscreenchange", ()=>{
-  const host = document.fullscreenElement || document.body;
-  ["modalRoot","toastWrap"].forEach(id=>{ const el = document.getElementById(id); if(el && el.parentNode!==host) host.appendChild(el); });
-});
 function bmRefreshData(){ if(currentView==="bukumenu"){ bmBuild(); renderBukuMenu(); } else { bmPages = []; } }
 
 
@@ -5143,8 +5107,7 @@ function onlRefreshIndicators(){
 function bindOnlineOrderListeners(){
   updateNotifBtn();
   const since = Date.now() - 3*86400000;
-  window._onlQuery = db.ref("customer_orders").orderByChild("createdAt").startAt(since);
-  window._onlQuery.on("value", snap=>{
+  db.ref("customer_orders").orderByChild("createdAt").startAt(since).on("value", snap=>{
     const prev = onlineOrders;
     onlineOrders = snap.val() || {};
     if(onlLoaded){
@@ -5154,7 +5117,7 @@ function bindOnlineOrderListeners(){
     onlRefreshIndicators();
     if(currentView==="pesanan") renderPesanan();
   }, onFirebaseErr("pesanan online"));
-  if(!window._onlTick) window._onlTick = setInterval(()=>{ if(currentView==="pesanan" && !document.hidden) renderPesanan(); }, 30000);
+  setInterval(()=>{ if(currentView==="pesanan" && !document.hidden) renderPesanan(); }, 30000);
 }
 function onlAgo(ts){
   const m = Math.floor((Date.now()-(ts||Date.now()))/60000);
@@ -5335,10 +5298,10 @@ function custSaveForm(){
   custForm.name = g("custName").value; custForm.phone = g("custPhone").value; custForm.note = g("custNote").value;
   if(g("custMejaSel")) custForm.meja = g("custMejaSel").value;
 }
-function custQtyChg(key, d){
+function custQtyChg(i, d){
   custSaveForm();
-  const c = custCart.find(x=>x.key===key); if(!c) return;
-  c.qty += d; if(c.qty<=0) custCart = custCart.filter(x=>x.key!==key);
+  const c = custCart[i]; if(!c) return;
+  c.qty += d; if(c.qty<=0) custCart.splice(i,1);
   custRenderBar();
   if(!custCart.length){ closeModal(); return; }
   custOpenCart(true);
@@ -5346,8 +5309,8 @@ function custQtyChg(key, d){
 function custSetType(t){ custSaveForm(); custForm.type = t; custOpenCart(true); }
 function custOpenCart(keep){
   if(!custCart.length){ closeModal(); return; }
-  const lines = custCart.map(c=>`<div class="custLine"><div style="min-width:0;"><div class="nm">${xe(c.name)}</div>${c.mods.length?`<div class="sub">+ ${xe(c.mods.map(m=>m.name).join(", "))}</div>`:""}<div class="pr">${fmtRp(c.unit)}</div></div>
-      <div class="custQty"><button onclick="custQtyChg('${c.key.replace(/'/g,"\\'")}',-1)">−</button><span>${c.qty}</span><button onclick="custQtyChg('${c.key.replace(/'/g,"\\'")}',1)">+</button></div></div>`).join("");
+  const lines = custCart.map((c,ci)=>`<div class="custLine"><div style="min-width:0;"><div class="nm">${xe(c.name)}</div>${c.mods.length?`<div class="sub">+ ${xe(c.mods.map(m=>m.name).join(", "))}</div>`:""}<div class="pr">${fmtRp(c.unit)}</div></div>
+      <div class="custQty"><button onclick="custQtyChg(${ci},-1)">−</button><span>${c.qty}</span><button onclick="custQtyChg(${ci},1)">+</button></div></div>`).join("");
   let mejaOpts = `<option value="">Pilih nomor meja…</option>`; for(let i=1;i<=20;i++) mejaOpts += `<option value="${i}"${String(custForm.meja)===String(i)?" selected":""}>Meja ${i}</option>`;
   const body = `${lines}
     <div class="custTotal"><span>Total</span><span class="mono">${fmtRp(custTotal())}</span></div>
