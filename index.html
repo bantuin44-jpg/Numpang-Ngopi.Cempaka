@@ -1300,6 +1300,7 @@ body.custMode #bmPlayBtn,body.custMode .staffOnly{display:none !important;}
           <div class="field"><label>No. Telepon</label><input id="setPhone" placeholder="08xxxxxxxxxx"></div>
           <div class="field"><label>Instagram</label><input id="setIG" placeholder="@numpangngopi.crb"></div>
           <div class="field"><label>Footer Struk</label><input id="setFooter" placeholder="Terima kasih ☕❤️"></div>
+          <div class="field"><label>URL Gambar QRIS Toko (tampil di HP pelanggan saat bayar QRIS)</label><input id="setQris" placeholder="https://... (link gambar QRIS)"></div>
           <div class="field"><label>Pajak/Service (%)</label><input type="number" id="setTax" placeholder="0"></div>
           <div class="field"><label>Target Penjualan Harian (Rp)</label><input type="number" id="setTarget" placeholder="0" min="0"></div>
           <button class="btn btn-primary" onclick="saveSettings()">Simpan Pengaturan</button>
@@ -3860,6 +3861,7 @@ function fillSettingsForm(){
   document.getElementById("setPhone").value = settings.phone||"";
   document.getElementById("setIG").value = settings.ig||"";
   document.getElementById("setFooter").value = settings.footer||"";
+  document.getElementById("setQris").value = settings.qrisUrl||"";
   document.getElementById("setTax").value = settings.tax||0;
   document.getElementById("setTarget").value = settings.dailyTarget||"";
 }
@@ -3870,6 +3872,7 @@ function saveSettings(){
     phone: document.getElementById("setPhone").value.trim(),
     ig: document.getElementById("setIG").value.trim(),
     footer: document.getElementById("setFooter").value.trim(),
+    qrisUrl: document.getElementById("setQris").value.trim(),
     tax: Number(document.getElementById("setTax").value)||0,
     dailyTarget: Math.max(0, Number(document.getElementById("setTarget").value)||0),
   };
@@ -5039,7 +5042,7 @@ function mirrorMenuPublicPayload(){
   });
   const best = {}; bmComputeBest().forEach(([id,q])=>{ best[id] = q; });
   return { categories:cats, products:prods, best,
-    store:{ storeName:settings.storeName||"", address:settings.address||"", phone:settings.phone||"", ig:settings.ig||"", footer:settings.footer||"" } };
+    store:{ storeName:settings.storeName||"", address:settings.address||"", phone:settings.phone||"", ig:settings.ig||"", footer:settings.footer||"", qrisUrl:settings.qrisUrl||"" } };
 }
 let _pubMenuLast = "";
 function syncPublicMenu(){
@@ -5061,7 +5064,7 @@ function onlNewCount(){ return Object.values(onlineOrders).filter(o=>o && o.stat
 function onlOrderSummary(o){
   const n = toArr(o.items).reduce((s,i)=>s+(i.qty||0),0);
   const where = o.orderType==="Dine In" ? "Meja "+(o.mejaNo||"-") : "Takeaway";
-  return (o.name||"Pelanggan")+" · "+where+" · "+n+" item · "+fmtRp(o.total);
+  return (o.name||"Pelanggan")+" · "+where+" · "+n+" item · "+fmtRp(o.total)+" · "+(o.payMethod||"Tunai");
 }
 function onlBeep(){ playKdsBeep(3, 988); }
 function onlNotifyNew(o){
@@ -5156,6 +5159,7 @@ function renderPesanan(){
       ${o.note?`<div class="onlNote">📝 ${xe(o.note)}</div>`:""}
       ${o.status==="ditolak"&&o.rejectReason?`<div class="onlNote">Alasan ditolak: ${xe(o.rejectReason)}</div>`:""}
       ${o.trxNo?`<div class="onlPaid">✅ Sudah diproses di kasir · ${xe(o.trxNo)}</div>`:""}
+      <div class="onlPaid" style="${o.payMethod==='QRIS'?'background:#dbeafe;color:#1d4ed8;':''}">${o.payMethod==='QRIS'?'📱 QRIS — cek dulu pembayaran masuk':'💵 Tunai — bayar di kasir'}</div>
       <div class="onlTotal"><span>Total (estimasi)</span><span class="mono">${fmtRp(o.total)}</span></div>
       ${wa?`<a href="https://wa.me/${wa}" target="_blank" rel="noopener" style="font-size:12.5px;color:var(--success);font-weight:600;">💬 WhatsApp ${xe(o.phone)}</a>`:""}
       <div class="onlActs">${acts}</div>
@@ -5194,6 +5198,8 @@ function onlineToPos(id){
   selectedMeja = orderType==="Dine In" ? (Number(o.mejaNo)||null) : null;
   pendingOnlineOrderId = id;
   switchView("pos"); buildOrderTypeGrid(); renderCart(); renderMenuGrid();
+  selectedPayMethod = o.payMethod==="QRIS" ? "QRIS" : "Cash"; buildPayGrid();
+  document.getElementById("payAmountInput").value = o.payMethod==="QRIS" ? newCart.reduce((a,c)=>a+cartLineUnitPrice(c)*c.qty,0) : ""; updateChange();
   toast(missing.length ? "Menu tidak tersedia & dilewati: "+missing.join(", ") : "Pesanan "+(o.name||"")+" dimuat ke kasir. Pilih pembayaran lalu proses.", missing.length?"err":"ok");
   if(o.note) setTimeout(()=>toast("📝 Catatan pelanggan: "+o.note, ""), 600);
 }
@@ -5224,7 +5230,7 @@ function copyPesanLink(){
 /* =========================================================
    PESANAN ONLINE — SISI PELANGGAN (halaman ?pesan=1)
 ========================================================= */
-let custCart = [], custForm = { name:"", type:"Takeaway", meja:"", phone:"", note:"" }, custOrderId = null, custOrder = null, custListenRef = null, custLastStatus = null;
+let custCart = [], custForm = { name:"", type:"Takeaway", meja:"", phone:"", note:"", pay:"Tunai" }, custOrderId = null, custOrder = null, custListenRef = null, custLastStatus = null;
 const CUST_STEPS = [["baru","Dikirim","📤"],["diterima","Diterima","✅"],["siap","Siap","🔔"],["selesai","Selesai","🎉"]];
 const custTotal = () => custCart.reduce((s,c)=>s+c.unit*c.qty,0);
 const custCount = () => custCart.reduce((s,c)=>s+c.qty,0);
@@ -5307,6 +5313,7 @@ function custQtyChg(i, d){
   custOpenCart(true);
 }
 function custSetType(t){ custSaveForm(); custForm.type = t; custOpenCart(true); }
+function custSetPay(m){ custSaveForm(); custForm.pay = m; custOpenCart(true); }
 function custOpenCart(keep){
   if(!custCart.length){ closeModal(); return; }
   const lines = custCart.map((c,ci)=>`<div class="custLine"><div style="min-width:0;"><div class="nm">${xe(c.name)}</div>${c.mods.length?`<div class="sub">+ ${xe(c.mods.map(m=>m.name).join(", "))}</div>`:""}<div class="pr">${fmtRp(c.unit)}</div></div>
@@ -5319,6 +5326,9 @@ function custOpenCart(keep){
     <span class="custLbl">Jenis pesanan</span>
     <div class="custSeg"><div class="${custForm.type==="Takeaway"?"on":""}" onclick="custSetType('Takeaway')">🥤 Takeaway</div><div class="${custForm.type==="Dine In"?"on":""}" onclick="custSetType('Dine In')">🍽 Dine In</div></div>
     ${custForm.type==="Dine In" ? `<span class="custLbl">Nomor meja *</span><select id="custMejaSel" class="custInp">${mejaOpts}</select>` : ""}
+    <span class="custLbl">Pembayaran</span>
+    <div class="custSeg"><div class="${custForm.pay==="Tunai"?"on":""}" onclick="custSetPay('Tunai')">💵 Tunai</div><div class="${custForm.pay==="QRIS"?"on":""}" onclick="custSetPay('QRIS')">📱 QRIS</div></div>
+    ${custForm.pay==="QRIS" ? `<div style="text-align:center;margin-top:10px;">${settings.qrisUrl?`<img src="${xe(settings.qrisUrl)}" alt="QRIS" style="width:220px;max-width:70%;border-radius:10px;background:#fff;padding:6px;" onerror="this.remove()">`:""}<div style="font-weight:800;font-size:16px;margin-top:6px;">Bayar ${fmtRp(custTotal())}</div><div style="font-size:12px;color:var(--cream-faint);">${settings.qrisUrl?"Scan QRIS di atas, bayar sesuai total, lalu tekan Kirim Pesanan. Kasir akan mengecek pembayaran Anda.":"Kirim pesanan, lalu scan QRIS yang ada di kasir."}</div></div>` : `<div style="font-size:12px;color:var(--cream-faint);margin-top:8px;">Bayar tunai langsung di kasir.</div>`}
     <span class="custLbl">No. WhatsApp (opsional)</span><input id="custPhone" class="custInp" inputmode="tel" maxlength="16" placeholder="08xxxxxxxxxx" value="${xe(custForm.phone)}">
     <span class="custLbl">Catatan (opsional)</span><textarea id="custNote" class="custInp" rows="2" maxlength="150" placeholder="mis. less sugar, tanpa es">${xe(custForm.note)}</textarea>
     <input id="custHp" class="custHp" tabindex="-1" autocomplete="off" aria-hidden="true">`;
@@ -5338,7 +5348,7 @@ function custSubmit(){
   const code = Array.from({length:4}, ()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*32)]).join("");
   const data = {
     code, name, phone:(custForm.phone||"").trim()||null, note:(custForm.note||"").trim()||null,
-    orderType: custForm.type, mejaNo: custForm.type==="Dine In" ? Number(custForm.meja) : null,
+    payMethod: custForm.pay==='QRIS' ? 'QRIS' : 'Tunai', orderType: custForm.type, mejaNo: custForm.type==="Dine In" ? Number(custForm.meja) : null,
     items: custCart.map(c=>({ productId:c.id, name:c.name, price:c.price, qty:c.qty, modifiers:c.mods, subtotal:c.unit*c.qty })),
     total: custTotal(), status:"baru", source:"buku-menu", createdAt: firebase.database.ServerValue.TIMESTAMP
   };
@@ -5387,7 +5397,7 @@ function custRenderStatus(){
     <div style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;">
       ${toArr(o.items).map(i=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span>${xe(i.name)}${toArr(i.modifiers).length?` <small style="color:var(--cream-faint)">(${xe(toArr(i.modifiers).map(m=>m.name).join(", "))})</small>`:""} ×${i.qty}</span><span class="mono">${fmtRp(i.subtotal)}</span></div>`).join("")}
       <div class="custTotal" style="font-size:15px;"><span>Total</span><span class="mono">${fmtRp(o.total)}</span></div>
-      <div style="font-size:12px;color:var(--cream-faint);">${o.orderType==="Dine In"?"🍽 Meja "+xe(o.mejaNo):"🥤 Takeaway"} · Atas nama ${xe(o.name)}</div>
+      <div style="font-size:12px;color:var(--cream-faint);">${o.orderType==="Dine In"?"🍽 Meja "+xe(o.mejaNo):"🥤 Takeaway"} · Atas nama ${xe(o.name)} · ${o.payMethod==="QRIS"?"📱 QRIS":"💵 Tunai (bayar di kasir)"}</div>
     </div>
     ${["selesai","ditolak"].includes(o.status)?`<button class="btn btn-primary" style="margin-top:14px;" onclick="custNewOrder()">Pesan lagi</button>`:""}`;
 }
