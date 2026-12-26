@@ -4712,20 +4712,59 @@ function downloadLaporanTahunanPDF(){
     doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(30,36,51);
     doc.text("Bulan tertinggi: "+Y.best.label+" ("+fmtRp(Y.best.omzet)+")", ML, 520);
     // Per bulan
+    const rp = v=>fmtRp(Math.round(v)), bagi = (x,y)=>y ? x/y : 0;
+    const isNow = Y.year===todayStr().slice(0,4), batas = isNow ? todayStr().slice(5) : "12-31";
+    const lalu = Object.values(allTransactions||{}).filter(t=>t && t.status!=="void" && isLunas(t) && (t.date||"").slice(0,4)===String(Y.year-1) && t.date.slice(5)<=batas);
+    const omzetLalu = lalu.reduce((a,t)=>a+(t.total||0),0);
+    const aktif = Y.months.filter(m=>m.trx>0), low = aktif.reduce((x,m)=>m.omzet<x.omzet?m:x);
+    page("Indikator Kinerja Utama");
+    table(["Indikator","Nilai"], [
+      ["Rata-rata omzet per hari buka", rp(bagi(Y.omzet,Y.activeDays))],
+      ["Rata-rata omzet per bulan aktif", rp(bagi(Y.omzet,aktif.length))],
+      ["Rata-rata nilai per transaksi", rp(bagi(Y.omzet,Y.trx))],
+      ["Rata-rata transaksi per hari buka", fmtQty(bagi(Y.trx,Y.activeDays))],
+      ["Rata-rata cup per hari buka", fmtQty(bagi(Y.cup,Y.activeDays))],
+      ["Makanan & lainnya terjual", fmtQty(Y.food)],
+      ["Jenis menu terjual", String(Object.keys(Y.products).length)],
+      ["Bulan omzet tertinggi", Y.best.label+" ("+rp(Y.best.omzet)+")"],
+      ["Bulan aktif omzet terendah", low.label+" ("+rp(low.omzet)+")"+(isNow?" - bulan berjalan belum penuh":"")],
+      ["Pertumbuhan omzet vs periode sama "+(Y.year-1), omzetLalu ? fmtPct((Y.omzet-omzetLalu)/omzetLalu*100,true)+" (dari "+rp(omzetLalu)+")" : "Belum ada data pembanding"]
+    ]);
     page("Rekap per Bulan");
-    table(["Bulan","Hari buka","Transaksi","Cup","Omzet"], Y.months.map((m,i)=>[BULAN_ID[i],m.activeDays,m.trx,m.cup,fmtRp(m.omzet)]).concat([["TOTAL",Y.activeDays,Y.trx,Y.cup,fmtRp(Y.omzet)]]),
+    table(["Bulan","Hari buka","Transaksi","Cup","Makanan","Omzet","Rata-rata/hari","Perubahan"],
+      Y.months.map((m,i)=>{ const pv = i ? Y.months[i-1].omzet : 0; return [BULAN_ID[i],m.activeDays,m.trx,m.cup,m.food,rp(m.omzet),rp(m.avgPerDay), m.trx&&pv ? fmtPct((m.omzet-pv)/pv*100,true) : "-"]; })
+      .concat([["TOTAL",Y.activeDays,Y.trx,Y.cup,Y.food,rp(Y.omzet),rp(bagi(Y.omzet,Y.activeDays)),""]]),
       {didParseCell:d=>{ if(d.section==="body" && d.row.raw[0]==="TOTAL") d.cell.styles.fontStyle="bold"; }});
+    page("Kinerja per Triwulan");
+    table(["Triwulan","Transaksi","Cup","Omzet","% Omzet"], [0,1,2,3].map(q=>{ const g = Y.months.slice(q*3,q*3+3), sum = k=>g.reduce((a,m)=>a+m[k],0);
+      return ["Triwulan "+(q+1),sum("trx"),sum("cup"),rp(sum("omzet")),share(sum("omzet"))]; }));
+    page("Pola Penjualan per Hari");
+    table(["Hari","Hari buka","Transaksi","Omzet","Rata-rata/hari"], HARI_ID.map((h,i)=>{ const g = Y.months.map(m=>m.dow[i]), o = g.reduce((a,x)=>a+x.omzet,0), t = g.reduce((a,x)=>a+x.trx,0), d = g.reduce((a,x)=>a+x.days.size,0);
+      return [h,d,t,rp(o),rp(bagi(o,d))]; }));
+    const jam = {};
+    Y.months.forEach(m=>Object.entries(m.hours).forEach(([h,v])=>{ const j = jam[h]||(jam[h]={trx:0,omzet:0}); j.trx+=v.trx; j.omzet+=v.omzet; }));
+    page("Jam Ramai");
+    table(["Jam","Transaksi","Omzet","% Omzet"], Object.keys(jam).sort((x,y)=>x-y).map(h=>[pad2(Number(h))+":00 - "+pad2(Number(h))+":59",jam[h].trx,rp(jam[h].omzet),share(jam[h].omzet)]));
     page("10 Produk Terlaris");
-    table(["No","Produk","Terjual","Omzet","% Omzet"], Object.entries(Y.products).sort((a,b)=>b[1].qty-a[1].qty).slice(0,10).map(([n,p],i)=>[i+1,pdfTxt(n),p.qty,fmtRp(p.omzet),share(p.omzet)]));
+    const urut = Object.entries(Y.products).sort((a,b)=>b[1].qty-a[1].qty);
+    const baris = urut.map(([n,p],i)=>[i+1,pdfTxt(n),p.qty,rp(p.omzet),share(p.omzet)]), kolom = ["No","Produk","Terjual","Omzet","% Omzet"];
+    table(kolom, baris.slice(0,10));
+    page("Seluruh Penjualan Produk"); table(kolom, baris);
     page("Penjualan per Kategori");
-    table(["Kategori","Terjual","Omzet","% Omzet"], Object.entries(Y.cats).sort((a,b)=>b[1].omzet-a[1].omzet).map(([n,c])=>[pdfTxt(n),c.qty,fmtRp(c.omzet),share(c.omzet)]));
+    table(["Kategori","Terjual","Omzet","% Omzet"], Object.entries(Y.cats).sort((a,b)=>b[1].omzet-a[1].omzet).map(([n,c])=>[pdfTxt(n),c.qty,rp(c.omzet),share(c.omzet)]));
     page("Pola Transaksi");
-    table(["Jenis / Metode","Transaksi","Total","% Omzet"], [["Dine In",Y.dine],["Takeaway",Y.take]].concat(Object.entries(Y.pay).map(([n,d])=>["Bayar: "+pdfTxt(n),d])).map(([n,d])=>[n,d.count,fmtRp(d.total),share(d.total)]));
+    table(["Jenis / Metode","Transaksi","Total","% Omzet"], [["Dine In",Y.dine],["Takeaway",Y.take]].concat(Object.entries(Y.pay).map(([n,d])=>["Bayar: "+pdfTxt(n),d])).map(([n,d])=>[n,d.count,rp(d.total),share(d.total)]));
     if(fin){
       page("Ringkasan Laba Rugi");
-      table(["Komponen","Jumlah","% Omzet"], [["Omzet",Y.omzet],["HPP",Y.hpp],["Laba Kotor",Y.gross],["Biaya Operasional",Y.exp],["Laba Bersih",Y.net]].map(([n,v])=>[n,fmtRp(v),share(v)]));
+      table(["Komponen","Jumlah","% Omzet"], [["Omzet",Y.omzet],["HPP",Y.hpp],["Laba Kotor",Y.gross],["Biaya Operasional",Y.exp],["Laba Bersih",Y.net]].map(([n,v])=>[n,rp(v),share(v)]));
       const cov = Y.hppQty ? Y.hppKnown/Y.hppQty*100 : 0;
       doc.setFontSize(9); doc.setTextColor(90,90,90); doc.text("HPP tercatat untuk "+fmtPct(cov)+" item terjual.", ML, doc.lastAutoTable.finalY+18);
+      page("Laba Rugi per Bulan");
+      table(["Bulan","Omzet","HPP","Laba Kotor","Biaya","Laba Bersih","Margin"], Y.months.map((m,i)=>[BULAN_ID[i],rp(m.omzet),rp(m.hpp),rp(m.gross),rp(m.expTotal),rp(m.net),fmtPct(m.netMargin)]));
+      const biaya = {};
+      Y.months.forEach(m=>Object.entries(m.expByCat).forEach(([k,v])=>biaya[k]=(biaya[k]||0)+v));
+      if(Object.keys(biaya).length){ page("Biaya Operasional per Kategori");
+        table(["Kategori","Jumlah","% Biaya"], Object.entries(biaya).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[pdfTxt(k),rp(v),fmtPct(bagi(v,Y.exp)*100)])); }
     }
     const n = doc.getNumberOfPages();
     for(let i=2;i<=n;i++){ doc.setPage(i); logo(W-ML-92, 18, 92); }
