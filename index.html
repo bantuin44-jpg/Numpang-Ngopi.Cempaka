@@ -4323,6 +4323,7 @@ function openResepView(id){
     {label:"Hapus", cls:"btn-danger", onclick:`deleteResep('${id}')`},
     {label:"📄 PDF", cls:"btn-ghost", onclick:`downloadResepPDF('${id}')`},
   ];
+  btns.push({label:"📋 Salin", cls:"btn-ghost", onclick:`salinResep('${id}')`});
   if(r.productId && products[r.productId]) btns.push({label:"Jadikan Harga Modal", cls:"btn-ghost", onclick:`applyResepHpp('${id}')`});
   btns.push({label:"Edit", cls:"btn-primary", onclick:`openResepForm('${id}')`});
   openModal("📖 "+xe(r.name), resepViewHtml(id), btns, true);
@@ -4338,6 +4339,7 @@ function applyResepHpp(id){
   if(!confirm(`Jadikan ${fmtRp(hpp)} sebagai Harga Modal untuk menu "${products[r.productId].name}"?`)) return;
   db.ref("products/"+r.productId+"/cost").set(hpp).then(()=>{ toast("Harga modal menu diperbarui.", "ok"); logActivity("hpp_dari_resep", products[r.productId].name); });
 }
+function salinResep(id){ closeModal(); openResepForm(null, id); }
 function deleteResep(id){
   const r = recipes[id]; if(!r) return;
   if(!confirm(`Hapus resep "${r.name}"? Tindakan tidak dapat dibatalkan.`)) return;
@@ -4349,22 +4351,43 @@ function ingRowHtml(g){
   g = g||{};
   const units = RECIPE_UNITS.includes(g.unit) || !g.unit ? RECIPE_UNITS : [...RECIPE_UNITS, g.unit];
   return `<div class="ingRow">
-    <input class="ingName" list="bahanDL" placeholder="Nama bahan" value="${xe(g.name||"")}">
-    <input class="ingQty" type="number" step="any" min="0" placeholder="Jumlah" value="${g.qty!=null?xe(g.qty):""}">
+    <input class="ingName" list="bahanDL" onchange="tarikBiaya(this,true)" placeholder="Nama bahan" value="${xe(g.name||"")}">
+    <input class="ingQty" onchange="tarikBiaya(this)" type="number" step="any" min="0" placeholder="Jumlah" value="${g.qty!=null?xe(g.qty):""}">
     <select class="ingUnit">${units.map(u=>`<option ${g.unit===u?"selected":""}>${xe(u)}</option>`).join("")}</select>
     <input class="ingCost" type="number" min="0" placeholder="Biaya (Rp)" value="${g.cost!=null?xe(g.cost):""}">
     <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.ingRow').remove();updateResepFormHpp()">✕</button>
   </div>`;
 }
+/* Tarik biaya bahan dari resep lain: harga per satuan x jumlah */
+function hargaBahan(name, unit){
+  const n = name.trim().toLowerCase();
+  const list = Object.values(recipes||{}).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  for(const r of list){
+    const g = toArr(r.ingredients).find(i=>(i.name||"").trim().toLowerCase()===n && i.unit===unit && i.qty>0 && i.cost>0);
+    if(g) return g.cost/g.qty;
+  }
+  return null;
+}
+function tarikBiaya(el, gantiNama){
+  const row = el.closest(".ingRow"), q = s=>row.querySelector(s);
+  const name = q(".ingName").value, qty = Number(q(".ingQty").value)||0;
+  if(!name.trim() || !qty) return;
+  const h = hargaBahan(name, q(".ingUnit").value);
+  if(h!=null) q(".ingCost").value = Math.round(h*qty);
+  else if(gantiNama && q(".ingCost").value){ q(".ingCost").value = ""; toast("Harga \""+name.trim()+"\" belum ada di resep lain. Isi biayanya.", "err"); }
+}
 function addIngRow(){ document.getElementById("fRIngs").insertAdjacentHTML("beforeend", ingRowHtml()); }
-function openResepForm(id){
+function openResepForm(id, srcId){
   editingResepId = id||null;
-  const r = id ? recipes[id] : { name:"", category:"Kopi", productId:"", yield:1, yieldUnit:"porsi", photoUrl:"", ingredients:[{}], steps:[], notes:"" };
+  const src = !id && srcId ? recipes[srcId] : null;
+  const typed = document.getElementById("fRName")?.value || "";
+  const r = id ? recipes[id] : src ? {...src, name: typed, productId:"", photoUrl:""} : { name:"", category:"Kopi", productId:"", yield:1, yieldUnit:"porsi", photoUrl:"", ingredients:[{}], steps:[], notes:"" };
   const cats = RECIPE_CATS.includes(r.category)||!r.category ? RECIPE_CATS : [...RECIPE_CATS, r.category];
   const prodOpts = `<option value="">— tidak ditautkan —</option>` + Object.entries(products).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||"")).map(([pid,p])=>`<option value="${pid}" ${r.productId===pid?"selected":""}>${xe(p.name)} (${fmtRp(p.price)})</option>`).join("");
   const ings = toArr(r.ingredients); if(!ings.length) ings.push({});
   const body = `
     <div class="formGrid" oninput="updateResepFormHpp()" onchange="updateResepFormHpp()">
+      ${id ? "" : `<div class="field full"><label>📋 Salin dari resep lain (bahan, HPP & langkah)</label><select onchange="openResepForm(null, this.value)"><option value="">— mulai dari kosong —</option>${Object.entries(recipes).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||"")).map(([rid,x])=>`<option value="${rid}" ${srcId===rid?"selected":""}>${xe(x.name)} (HPP ${fmtRp(recipeHppPerPortion(x))})</option>`).join("")}</select></div>`}
       <div class="field full"><label>Nama Resep</label><input id="fRName" value="${xe(r.name||"")}" placeholder="mis. Es Kopi Susu Numpang"></div>
       <div class="field"><label>Kategori</label><select id="fRCat">${cats.map(c=>`<option ${r.category===c?"selected":""}>${xe(c)}</option>`).join("")}</select></div>
       <div class="field"><label>Tautkan ke Menu (opsional)</label><select id="fRProd">${prodOpts}</select></div>
