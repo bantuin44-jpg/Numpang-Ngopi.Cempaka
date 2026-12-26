@@ -896,6 +896,8 @@ body.theme-dark #view-dashboard{
           </div>
           <div class="cartPanel">
             <div class="cartHead"><h3>🧾 Pesanan</h3><button class="btn btn-ghost btn-sm" onclick="clearCart()">Kosongkan</button></div>
+            <button class="btn btn-ghost btn-sm" id="obListBtn" style="margin-bottom:8px;" onclick="openBillList()">📂 Open Bill (0)</button>
+            <div id="obBox" class="hidden" style="border:1px dashed var(--accent);border-radius:10px;padding:10px;margin-bottom:8px;font-size:12.5px;max-height:180px;overflow:auto;"></div>
             <div class="cartList" id="cartList"><div class="cartEmpty">Belum ada item.<br>Pilih menu di sebelah kiri.</div></div>
             <div class="field" style="margin-bottom:8px;">
               <label>Jenis Pesanan</label>
@@ -927,6 +929,7 @@ body.theme-dark #view-dashboard{
             </div>
             <div class="sumRow" id="changeRow" style="font-weight:600;"><span>Kembalian</span><span class="mono" id="sumChange">Rp0</span></div>
             <button class="btn btn-primary" style="margin-top:10px;" onclick="submitTransaction()">✔ Selesaikan Transaksi</button>
+            <button class="btn btn-ghost" style="margin-top:8px;" onclick="saveOpenBill()">💾 Simpan ke Open Bill (bayar nanti)</button>
           </div>
         </div>
       </div>
@@ -1614,6 +1617,7 @@ function bindListeners(){
   db.ref("products").on("value", snap=>{ products = snap.val()||{}; sched("prod",()=>{ if(currentView==="pos") renderMenuGrid(); if(currentView==="menu") renderProdukTable(); if(currentView==="stok"){renderStokTable();} if(currentView==="dashboard") renderDashboard(); }); }, onFirebaseErr("produk"));
   db.ref("users").on("value", snap=>{ users = snap.val()||{}; if(currentView==="users") renderUsersTable(); }, onFirebaseErr("pengguna"));
   db.ref("transactions").on("value", snap=>{ allTransactions = snap.val()||{}; sched("trx",()=>{ if(currentView==="riwayat") renderRiwayat(); if(currentView==="dashboard") renderDashboard(); if(currentView==="laporan") runLaporan(); if(currentView==="piutang") renderPiutangList(); }, 250); }, onFirebaseErr("transaksi"));
+  db.ref("open_bills").on("value", snap=>{ openBills = snap.val()||{}; if(activeBill && !openBills[activeBill]){ clearCart(); } else { renderBill(); updateCartSummary(); } }, onFirebaseErr("open bill"));
   db.ref("active_tables").on("value", snap=>{ activeTables = snap.val()||{}; if(currentView==="pos" && orderType==="Dine In") buildMejaGrid(); }, onFirebaseErr("status meja"));
   db.ref("stock_movements").on("value", snap=>{ stockMovements = snap.val()||{}; sched("stm",()=>{ if(currentView==="stok") renderStokMovements(); }); }, onFirebaseErr("pergerakan stok"));
   db.ref("settings").on("value", snap=>{ const s = snap.val(); if(s) settings = {...settings, ...s}; if(currentView==="settings") fillSettingsForm(); if(currentView==="dashboard") renderDashboard(); }, onFirebaseErr("pengaturan toko"));
@@ -1730,7 +1734,7 @@ function changeQty(lineKey, delta){
   if(item.qty<=0) cart = cart.filter(c=>c.lineKey!==lineKey);
   renderCart(); renderMenuGrid();
 }
-function clearCart(){ cart=[]; document.getElementById("payAmountInput").value=""; document.getElementById("discountInput").value=""; const tn=document.getElementById("tagihanNameInput"); if(tn) tn.value=""; selectedPayMethod="Cash"; buildPayGrid(); orderType="Takeaway"; selectedMeja=null; buildOrderTypeGrid(); renderCart(); renderMenuGrid(); }
+function clearCart(){ activeBill=null; renderBill(); cart=[]; document.getElementById("payAmountInput").value=""; document.getElementById("discountInput").value=""; const tn=document.getElementById("tagihanNameInput"); if(tn) tn.value=""; selectedPayMethod="Cash"; buildPayGrid(); orderType="Takeaway"; selectedMeja=null; buildOrderTypeGrid(); renderCart(); updateCartSummary(); renderMenuGrid(); }
 function cartLineUnitPrice(c){ return c.price + (c.modifiers||[]).reduce((s,m)=>s+(m.price||0),0); }
 function payMethodLabel(t){ return t.payMethod + (t.payMethod==="Tagihan" && t.tagihanName ? ` (${t.tagihanName})` : ""); }
 function isLunas(t){ return t.payMethod !== "Tagihan" || t.lunas === true; }
@@ -1839,7 +1843,7 @@ function releaseTable(n){
     logActivity("meja", "Kosongkan Meja "+n);
   }).catch(err=> toast("Gagal: "+err.message, "err"));
 }
-function cartSubtotal(){ return cart.reduce((s,c)=>s+cartLineUnitPrice(c)*c.qty,0); }
+function cartSubtotal(){ return cart.reduce((s,c)=>s+cartLineUnitPrice(c)*c.qty,0) + billItems(activeBill).reduce((s,i)=>s+i.subtotal,0); }
 function currentDiscount(sub){
   if(!currentUser?.allowDiscount) return 0;
   const raw = Number(document.getElementById("discountInput").value||0);
@@ -1871,9 +1875,10 @@ function updateChange(){
    SUBMIT TRANSACTION
 ========================================================= */
 function submitTransaction(){
-  if(cart.length===0){ toast("Keranjang masih kosong.", "err"); return; }
+  const billId = activeBill;
+  if(cart.length===0 && !billId){ toast("Keranjang masih kosong.", "err"); return; }
   if(!shiftGate()) return;
-  if(orderType==="Dine In" && !selectedMeja){ toast("Pilih nomor meja terlebih dahulu.", "err"); return; }
+  if(!billId && orderType==="Dine In" && !selectedMeja){ toast("Pilih nomor meja terlebih dahulu.", "err"); return; }
   const sub = cartSubtotal();
   const disc = currentDiscount(sub);
   const total = Math.max(sub - disc, 0);
@@ -1890,7 +1895,9 @@ function submitTransaction(){
 
   const dateKey = todayStr().replace(/-/g,"");
   const counterRef = db.ref("counters/"+dateKey);
-  counterRef.transaction(cur => (cur||0)+1).then(res=>{
+  let locked = Promise.resolve();
+  if(billId) locked = db.ref("open_bills/"+billId+"/closedBy").transaction(c => c ? undefined : currentUser.name).then(r=>{ if(!r.committed) throw new Error("Bill sedang ditutup perangkat lain."); });
+  locked.then(()=>counterRef.transaction(cur => (cur||0)+1)).then(res=>{
     const seq = res.snapshot.val();
     const trxNo = "TRX-"+dateKey+"-"+pad2(seq).padStart(3,"0");
     const trxRef = db.ref("transactions").push();
@@ -1898,10 +1905,12 @@ function submitTransaction(){
       const unit = cartLineUnitPrice(c);
       return { productId:c.id, name:c.name, price:c.price, modifiers:c.modifiers||[], qty:c.qty, subtotal:unit*c.qty };
     });
+    const allItems = billItems(billId).concat(items);
     const trxData = {
+      billName: billId ? openBills[billId].name : null,
       trxNo, date: todayStr(), timestamp: Date.now(),
       kasirUid: currentUser.uid, kasirName: currentUser.name,
-      items, subtotal: sub, discount: disc, total,
+      items: allItems, subtotal: sub, discount: disc, total,
       payMethod: selectedPayMethod, payAmount: pay, change,
       tagihanName: isTagihan ? tagihanName : null,
       lunas: isTagihan ? false : true,
@@ -1910,7 +1919,10 @@ function submitTransaction(){
     };
     const updates = {};
     updates["transactions/"+trxRef.key] = trxData;
-    if(orderType==="Dine In" && selectedMeja){
+    if(billId){
+      updates["open_bills/"+billId] = null;
+      if(orderType==="Dine In" && selectedMeja) updates["active_tables/"+selectedMeja] = null;
+    } else if(orderType==="Dine In" && selectedMeja){
       updates["active_tables/"+selectedMeja] = { trxId: trxRef.key, trxNo, kasirName: currentUser.name, since: Date.now() };
     }
     // Item yang stasiunnya "dapur" (perlu dimasak) dikirim realtime ke Layar Dapur.
@@ -1938,8 +1950,9 @@ function submitTransaction(){
         updates["products/"+c.id+"/stock"] = Math.max((p.stock||0) - c.qty, 0);
       }
     });
+    const soldCart = cart.slice();
     db.ref().update(updates).then(()=>{
-      cart.forEach(c=>{
+      soldCart.forEach(c=>{
         const p = products[c.id];
         if(p && typeof p.stock === "number"){
           db.ref("stock_movements").push({ productId:c.id, productName:c.name, type:"keluar", qty:c.qty, note:"Transaksi "+trxNo, date: todayStr(), ts: Date.now(), by: currentUser.name });
@@ -1950,9 +1963,77 @@ function submitTransaction(){
       clearCart();
       toast("Transaksi berhasil disimpan.", "ok");
       logActivity("transaksi", trxNo);
-    }).catch(err=> toast("Gagal menyimpan transaksi: "+err.message, "err"));
-  });
+    }).catch(err=>{ if(billId) db.ref("open_bills/"+billId+"/closedBy").remove(); toast("Gagal menyimpan transaksi: "+err.message, "err"); });
+  }).catch(err=> toast(err.message, "err"));
 }
+
+/* ================= OPEN BILL ================= */
+let openBills = {}, activeBill = null;
+const obEsc = t => String(t||"").replace(/[&<>"']/g, c=>"&#"+c.charCodeAt(0)+";");
+function billItems(id){ return Object.values((openBills[id]||{}).items||{}); }
+function renderBill(){
+  const b = openBills[activeBill], box = document.getElementById("obBox");
+  document.getElementById("obListBtn").textContent = "📂 Open Bill ("+Object.keys(openBills).length+")";
+  document.getElementById("orderTypeGrid").parentElement.classList.toggle("hidden", !!b);
+  box.classList.toggle("hidden", !b);
+  if(!b) return;
+  box.innerHTML = `<b>${obEsc(b.name)}</b> · ${b.orderType}${b.mejaNo?" Meja "+b.mejaNo:""}<br>`
+    + billItems(activeBill).map(i=>`<div class="sumRow"><span>${i.qty}× ${obEsc(i.name)}</span><span class="mono">${fmtRp(i.subtotal)}</span></div>`).join("")
+    + `<div>Menu yang dipilih di bawah akan jadi tambahan pesanan.</div>`
+    + (currentUser.role==="admin" ? `<button class="btn btn-danger btn-sm" onclick="cancelBill()">Batalkan bill</button>` : "");
+}
+function openBillList(){
+  const rows = Object.entries(openBills).map(([id,b])=>`<button class="btn btn-ghost" style="width:100%;margin-bottom:8px;" onclick="pickBill('${id}')">${obEsc(b.name)}${b.mejaNo?" · Meja "+b.mejaNo:""} — ${fmtRp(billItems(id).reduce((s,i)=>s+i.subtotal,0))}</button>`).join("");
+  openModal("Open Bill", rows || "Belum ada bill terbuka. Pilih menu, lalu tekan Simpan ke Open Bill.", [{label:"Tutup",cls:"btn-ghost",onclick:"closeModal()"}]);
+}
+function pickBill(id){
+  const b = openBills[id]; if(!b) return;
+  activeBill = id; orderType = b.orderType; selectedMeja = b.mejaNo||null;
+  closeModal(); buildOrderTypeGrid(); renderBill(); updateCartSummary();
+}
+function saveOpenBill(){
+  if(!cart.length){ toast("Pilih menu tambahan dulu.", "err"); return; }
+  if(!shiftGate()) return;
+  let id = activeBill, b = openBills[id];
+  const ups = {};
+  if(b && b.closedBy){ toast("Bill sedang ditutup.", "err"); return; }
+  if(!b){
+    if(orderType==="Dine In" && !selectedMeja){ toast("Pilih nomor meja terlebih dahulu.", "err"); return; }
+    const name = (prompt("Open bill atas nama:", selectedMeja ? "Meja "+selectedMeja : "")||"").trim();
+    if(!name) return;
+    id = db.ref("open_bills").push().key;
+    b = { name, orderType, mejaNo: orderType==="Dine In" ? selectedMeja : null, openedAt: Date.now(), openedBy: currentUser.name };
+    Object.entries(b).forEach(([k,v])=> ups["open_bills/"+id+"/"+k] = v);
+    if(b.mejaNo) ups["active_tables/"+b.mejaNo] = { trxId:id, trxNo:"Open bill "+name, kasirName:currentUser.name, since:Date.now() };
+  }
+  const items = cart.map(c=>({ productId:c.id, name:c.name, price:c.price, modifiers:c.modifiers||[], qty:c.qty, subtotal:cartLineUnitPrice(c)*c.qty }));
+  const moves = [], used = {};
+  items.forEach(it=>{
+    ups["open_bills/"+id+"/items/"+db.ref("open_bills").push().key] = it;
+    const p = products[it.productId];
+    if(p && typeof p.stock==="number"){
+      used[it.productId] = (used[it.productId]||0) + it.qty;
+      ups["products/"+it.productId+"/stock"] = Math.max(p.stock - used[it.productId], 0);
+      moves.push({ productId:it.productId, productName:it.name, type:"keluar", qty:it.qty, note:"Open bill "+b.name, date:todayStr(), ts:Date.now(), by:currentUser.name });
+    }
+  });
+  const kitchen = items.filter(it=>{ const p=products[it.productId], c=p?categories[p.category]:null; return !c || c.station!=="bar"; });
+  if(kitchen.length) ups["kitchen_orders/"+db.ref("kitchen_orders").push().key] = { trxNo:"OB · "+b.name, trxId:id, orderType:b.orderType, mejaNo:b.mejaNo||null, items:kitchen.map(i=>({name:i.name,qty:i.qty,modifiers:i.modifiers})), status:"baru", createdAt:Date.now(), kasirName:currentUser.name };
+  db.ref().update(ups).then(()=>{
+    moves.forEach(m=>db.ref("stock_movements").push(m));
+    logActivity("open_bill", b.name); clearCart(); toast("Pesanan masuk ke bill "+b.name+".", "ok");
+  }).catch(err=> toast("Gagal menyimpan bill: "+err.message, "err"));
+}
+function cancelBill(){
+  const id = activeBill, b = openBills[id];
+  if(!b || !confirm("Batalkan bill "+b.name+"? Stok produk akan dikembalikan.")) return;
+  const ups = { ["open_bills/"+id]: null }, back = {};
+  if(b.mejaNo) ups["active_tables/"+b.mejaNo] = null;
+  billItems(id).forEach(i=>{ const p=products[i.productId]; if(p && typeof p.stock==="number"){ back[i.productId]=(back[i.productId]||0)+i.qty; ups["products/"+i.productId+"/stock"]=p.stock+back[i.productId]; } });
+  db.ref().update(ups).then(()=>{ logActivity("batal_bill", b.name); toast("Bill dibatalkan.", "ok"); }).catch(err=> toast("Gagal: "+err.message, "err"));
+}
+
+
 
 /* =========================================================
    RECEIPT
