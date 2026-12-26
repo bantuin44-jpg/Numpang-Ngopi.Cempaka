@@ -4377,13 +4377,14 @@ function tarikBiaya(el, gantiNama){
   else if(gantiNama && q(".ingCost").value){ q(".ingCost").value = ""; toast("Harga \""+name.trim()+"\" belum ada di resep lain. Isi biayanya.", "err"); }
 }
 function addIngRow(){ document.getElementById("fRIngs").insertAdjacentHTML("beforeend", ingRowHtml()); }
+function menuPunyaResep(pid, kecualiId){ return Object.entries(recipes||{}).some(([rid,x])=>rid!==kecualiId && x.productId===pid); }
 function openResepForm(id, srcId){
   editingResepId = id||null;
   const src = !id && srcId ? recipes[srcId] : null;
   const typed = document.getElementById("fRName")?.value || "";
   const r = id ? recipes[id] : src ? {...src, name: typed, productId:"", photoUrl:""} : { name:"", category:"Kopi", productId:"", yield:1, yieldUnit:"porsi", photoUrl:"", ingredients:[{}], steps:[], notes:"" };
   const cats = RECIPE_CATS.includes(r.category)||!r.category ? RECIPE_CATS : [...RECIPE_CATS, r.category];
-  const prodOpts = `<option value="">— tidak ditautkan —</option>` + Object.entries(products).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||"")).map(([pid,p])=>`<option value="${pid}" ${r.productId===pid?"selected":""}>${xe(p.name)} (${fmtRp(p.price)})</option>`).join("");
+  const prodOpts = `<option value="">— tidak ditautkan —</option>` + Object.entries(products).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||"")).map(([pid,p])=>{ const ada = menuPunyaResep(pid, id); return `<option value="${pid}" ${r.productId===pid?"selected":""} ${ada?"disabled":""}>${xe(p.name)} (${fmtRp(p.price)})${ada?" — sudah ada resep":""}</option>`; }).join("");
   const ings = toArr(r.ingredients); if(!ings.length) ings.push({});
   const body = `
     <div class="formGrid" oninput="updateResepFormHpp()" onchange="updateResepFormHpp()">
@@ -4432,6 +4433,9 @@ function updateResepFormHpp(){
 function saveResep(){
   const name = document.getElementById("fRName").value.trim();
   if(!name){ toast("Nama resep wajib diisi.", "err"); return; }
+  const pidBaru = document.getElementById("fRProd").value;
+  const lama = editingResepId && recipes[editingResepId];
+  if(pidBaru && pidBaru!==(lama && lama.productId) && menuPunyaResep(pidBaru, editingResepId)){ toast("Menu ini sudah punya resep.", "err"); return; }
   const ingredients = readResepIngredients();
   if(!ingredients.length){ toast("Isi minimal satu bahan.", "err"); return; }
   const yieldN = Number(document.getElementById("fRYield").value);
