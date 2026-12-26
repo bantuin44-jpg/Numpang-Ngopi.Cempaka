@@ -1196,6 +1196,23 @@ body.theme-dark #view-dashboard{
         </div>
       </div>
 
+      <!-- ===== LAPORAN TAHUNAN ===== -->
+      <div id="view-tahunan" class="viewpane hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="toolbar" style="margin-bottom:0;">
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+              <label>Tahun <select id="thnSel" class="mono v2Sel" onchange="renderTahunan()"></select></label>
+              <label><input type="checkbox" id="thnFin"> Sertakan laba rugi (HPP, biaya, laba)</label>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="downloadLaporanTahunanPDF()">📄 Unduh PDF Tahunan (Landscape)</button>
+          </div>
+        </div>
+        <div class="grid g4" id="thnKpi" style="margin-bottom:16px;"></div>
+        <div class="card"><h3 style="margin-top:0;">Rekap per Bulan</h3>
+          <div class="tblwrap"><table><thead><tr><th>Bulan</th><th>Transaksi</th><th>Cup</th><th>Omzet</th></tr></thead><tbody id="thnBody"></tbody></table></div>
+        </div>
+      </div>
+
       <!-- ===== PENGGUNA (ADMIN) ===== -->
       <div id="view-users" class="viewpane hidden">
         <div class="toolbar"><div></div><button class="btn btn-primary btn-sm" onclick="openUserModal()">+ Tambah Kasir/Admin</button></div>
@@ -1513,6 +1530,7 @@ const NAV_ITEMS = [
   {id:"shift", label:"Shift Kasir", ic:"💵", roles:["admin","kasir"]},
   {id:"laporan", label:"Laporan", ic:"📈", roles:["admin"]},
   {id:"bulanan", label:"Laporan Bulanan", ic:"🗓️", roles:["admin"]},
+  {id:"tahunan", label:"Laporan Tahunan", ic:"📊", roles:["admin"]},
   {id:"menu", label:"Master Menu", ic:"☕", roles:["admin"]},
   {id:"resep", label:"Buku Resep", ic:"📖", roles:["admin"]},
   {id:"stok", label:"Stok", ic:"📦", roles:["admin"]},
@@ -1566,6 +1584,7 @@ const VIEW_META = {
   users:["Pengguna","Kelola akun admin dan kasir"],
   settings:["Pengaturan","Profil toko dan struk"],
   bulanan:["Laporan Bulanan","Laporan management per bulan, laba rugi & PDF"],
+  tahunan:["Laporan Tahunan","Rekap setahun untuk presentasi ke pihak luar"],
   bukumenu:["Buku Menu","Tampilan menu interaktif — geser seperti membuka buku"],
   resep:["Buku Resep","Resep rahasia, HPP & margin per menu"],
   shift:["Shift Kasir","Buka & tutup kasir, cocokkan uang tunai di laci"],
@@ -1590,6 +1609,7 @@ function switchView(id){
   if(id==="laporan") runLaporan();
   if(id==="settings") fillSettingsForm();
   if(id==="bulanan") renderBulanan();
+  if(id==="tahunan") renderTahunan();
   if(id!=="bukumenu") bmStopPlay();
   if(id==="bukumenu"){ bmBuild(); renderBukuMenu(); }
   if(id==="resep") renderResep();
@@ -1615,7 +1635,7 @@ function bindListeners(){
   db.ref("categories").on("value", snap=>{ categories = snap.val()||{}; sched("cat",()=>{ if(currentView==="pos") renderMenuGrid(); if(currentView==="menu") renderKategoriTable(); buildCatTabs(); if(currentView==="dashboard") renderDashboard(); }); }, onFirebaseErr("kategori"));
   db.ref("products").on("value", snap=>{ products = snap.val()||{}; sched("prod",()=>{ if(currentView==="pos") renderMenuGrid(); if(currentView==="menu") renderProdukTable(); if(currentView==="stok"){renderStokTable();} if(currentView==="dashboard") renderDashboard(); }); }, onFirebaseErr("produk"));
   db.ref("users").on("value", snap=>{ users = snap.val()||{}; if(currentView==="users") renderUsersTable(); }, onFirebaseErr("pengguna"));
-  db.ref("transactions").on("value", snap=>{ allTransactions = snap.val()||{}; sched("trx",()=>{ if(currentView==="riwayat") renderRiwayat(); if(currentView==="dashboard") renderDashboard(); if(currentView==="laporan") runLaporan(); if(currentView==="piutang") renderPiutangList(); }, 250); }, onFirebaseErr("transaksi"));
+  db.ref("transactions").on("value", snap=>{ allTransactions = snap.val()||{}; sched("trx",()=>{ if(currentView==="riwayat") renderRiwayat(); if(currentView==="dashboard") renderDashboard(); if(currentView==="laporan") runLaporan(); if(currentView==="tahunan") renderTahunan(); if(currentView==="piutang") renderPiutangList(); }, 250); }, onFirebaseErr("transaksi"));
   db.ref("open_bills").on("value", snap=>{ openBills = snap.val()||{}; if(activeBill && !openBills[activeBill]){ clearCart(); } else { renderBill(); updateCartSummary(); } }, onFirebaseErr("open bill"));
   db.ref("active_tables").on("value", snap=>{ activeTables = snap.val()||{}; if(currentView==="pos" && orderType==="Dine In") buildMejaGrid(); }, onFirebaseErr("status meja"));
   db.ref("stock_movements").on("value", snap=>{ stockMovements = snap.val()||{}; sched("stm",()=>{ if(currentView==="stok") renderStokMovements(); }); }, onFirebaseErr("pergerakan stok"));
@@ -4612,6 +4632,86 @@ function computeMonthly(ym, noPrev){
   M.prev = noPrev ? null : computeMonthly(shiftYm(ym,-1), true);
   return M;
 }
+/* ===== LAPORAN TAHUNAN ===== */
+function computeYearly(y){
+  const months = BULAN_ID.map((_,i)=>computeMonthly(y+"-"+pad2(i+1), true));
+  const Y = {year:y, months, omzet:0, trx:0, cup:0, food:0, hpp:0, hppQty:0, hppKnown:0, exp:0, activeDays:0, products:{}, cats:{}, pay:{}, dine:{count:0,total:0}, take:{count:0,total:0}};
+  const add = (to, from)=>Object.entries(from).forEach(([k,v])=>{ const t = to[k] || (to[k]={}); Object.entries(v).forEach(([f,n])=>{ if(typeof n==="number") t[f]=(t[f]||0)+n; }); });
+  months.forEach(m=>{
+    ["omzet","trx","cup","food","hpp","hppQty","activeDays"].forEach(k=>Y[k]+=m[k]);
+    Y.hppKnown += m.hppKnownQty; Y.exp += m.expTotal;
+    add(Y.products,m.products); add(Y.cats,m.cats); add(Y.pay,m.pay);
+    ["dine","take"].forEach(k=>{ Y[k].count+=m.otype[k].count; Y[k].total+=m.otype[k].total; });
+  });
+  Y.gross = Y.omzet-Y.hpp; Y.net = Y.gross-Y.exp;
+  Y.best = months.reduce((a,b)=>b.omzet>a.omzet?b:a);
+  return Y;
+}
+function renderTahunan(){
+  const sel = document.getElementById("thnSel"), now = todayStr().slice(0,4), cur = sel.value || now;
+  const years = [...new Set(Object.values(allTransactions||{}).map(t=>(t.date||"").slice(0,4)).filter(Boolean).concat(now))].sort().reverse();
+  sel.innerHTML = years.map(y=>`<option ${y===cur?"selected":""}>${y}</option>`).join("");
+  const Y = computeYearly(sel.value);
+  document.getElementById("thnKpi").innerHTML = [["Omzet",fmtRp(Y.omzet)],["Transaksi",Y.trx],["Cup Terjual",Y.cup],["Hari Buka",Y.activeDays]]
+    .map((k,i)=>`<div class="card statCard sc-color sc${i+1}"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div></div>`).join("");
+  document.getElementById("thnBody").innerHTML = Y.months.map(m=>`<tr><td>${m.label}</td><td class="mono">${m.trx}</td><td class="mono">${m.cup}</td><td class="mono">${fmtRp(m.omzet)}</td></tr>`).join("");
+}
+function downloadLaporanTahunanPDF(){
+  const Y = computeYearly(document.getElementById("thnSel").value || todayStr().slice(0,4));
+  if(!Y.trx){ toast("Belum ada data pada tahun ini.","err"); return; }
+  const J = jsPdfOrToast(); if(!J) return;
+  try{
+    const fin = document.getElementById("thnFin").checked;
+    const doc = new J({unit:"pt", format:"a4", orientation:"landscape"});
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), ML = 40, BR = [124,45,18];
+    const store = pdfTxt(settings.storeName||"Numpang Ngopi Cempaka");
+    const periode = Y.year===todayStr().slice(0,4) ? "1 Januari - "+Number(todayStr().slice(8))+" "+BULAN_ID[Number(todayStr().slice(5,7))-1]+" "+Y.year : "Januari - Desember "+Y.year;
+    const logo = (x,y,w)=>doc.addImage(LOGO_DATA_URI,"PNG",x,y,w,w*291/600,"logo","FAST");
+    const page = t=>{ doc.addPage(); doc.setFont("helvetica","bold"); doc.setFontSize(18); doc.setTextColor(...BR); doc.text(t, ML, 52);
+      doc.setDrawColor(...BR); doc.setLineWidth(1.5); doc.line(ML,70,W-ML,70); };
+    const table = (head, body, opt)=>doc.autoTable(Object.assign({head:[head], body, startY:88, theme:"striped", margin:{left:ML,right:ML,top:88,bottom:40},
+      styles:{fontSize:9.5,cellPadding:4}, headStyles:{fillColor:BR,textColor:255}}, opt||{}));
+    const share = n=>fmtPct(Y.omzet ? n/Y.omzet*100 : 0);
+    // Sampul
+    logo(W/2-130, 110, 260);
+    doc.setTextColor(...BR); doc.setFont("helvetica","bold"); doc.setFontSize(32); doc.text("LAPORAN TAHUNAN "+Y.year, W/2, 310, {align:"center"});
+    doc.setFontSize(18); doc.text(store, W/2, 344, {align:"center"});
+    doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.setTextColor(90,90,90); doc.text("Periode: "+periode, W/2, 374, {align:"center"});
+    if(settings.address) doc.text(pdfTxt(settings.address), W/2, 392, {align:"center"});
+    // Ringkasan + grafik
+    page("Ringkasan Tahun "+Y.year);
+    const kp = [["OMZET",fmtRp(Y.omzet)],["TRANSAKSI",String(Y.trx)],["CUP TERJUAL",String(Y.cup)],["HARI BUKA",String(Y.activeDays)]];
+    const bw = (W-ML*2-30)/4;
+    kp.forEach((k,i)=>{ const x = ML+i*(bw+10); doc.setFillColor(...BR); doc.roundedRect(x,88,bw,60,6,6,"F"); doc.setTextColor(255,255,255);
+      doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.text(k[0],x+10,108); doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.text(pdfTxt(k[1]),x+10,134); });
+    doc.setTextColor(30,36,51); doc.setFontSize(12); doc.text("Omzet per Bulan", ML, 180);
+    pdfBarChart(doc, ML, 196, W-ML*2, 300, Y.months.map(m=>m.omzet), BULAN_ID.map(b=>b.slice(0,3)), Y.months.indexOf(Y.best));
+    doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(30,36,51);
+    doc.text("Bulan tertinggi: "+Y.best.label+" ("+fmtRp(Y.best.omzet)+")", ML, 520);
+    // Per bulan
+    page("Rekap per Bulan");
+    table(["Bulan","Hari buka","Transaksi","Cup","Omzet"], Y.months.map((m,i)=>[BULAN_ID[i],m.activeDays,m.trx,m.cup,fmtRp(m.omzet)]).concat([["TOTAL",Y.activeDays,Y.trx,Y.cup,fmtRp(Y.omzet)]]),
+      {didParseCell:d=>{ if(d.section==="body" && d.row.raw[0]==="TOTAL") d.cell.styles.fontStyle="bold"; }});
+    page("10 Produk Terlaris");
+    table(["No","Produk","Terjual","Omzet","% Omzet"], Object.entries(Y.products).sort((a,b)=>b[1].qty-a[1].qty).slice(0,10).map(([n,p],i)=>[i+1,pdfTxt(n),p.qty,fmtRp(p.omzet),share(p.omzet)]));
+    page("Penjualan per Kategori");
+    table(["Kategori","Terjual","Omzet","% Omzet"], Object.entries(Y.cats).sort((a,b)=>b[1].omzet-a[1].omzet).map(([n,c])=>[pdfTxt(n),c.qty,fmtRp(c.omzet),share(c.omzet)]));
+    page("Pola Transaksi");
+    table(["Jenis / Metode","Transaksi","Total","% Omzet"], [["Dine In",Y.dine],["Takeaway",Y.take]].concat(Object.entries(Y.pay).map(([n,d])=>["Bayar: "+pdfTxt(n),d])).map(([n,d])=>[n,d.count,fmtRp(d.total),share(d.total)]));
+    if(fin){
+      page("Ringkasan Laba Rugi");
+      table(["Komponen","Jumlah","% Omzet"], [["Omzet",Y.omzet],["HPP",Y.hpp],["Laba Kotor",Y.gross],["Biaya Operasional",Y.exp],["Laba Bersih",Y.net]].map(([n,v])=>[n,fmtRp(v),share(v)]));
+      const cov = Y.hppQty ? Y.hppKnown/Y.hppQty*100 : 0;
+      doc.setFontSize(9); doc.setTextColor(90,90,90); doc.text("HPP tercatat untuk "+fmtPct(cov)+" item terjual.", ML, doc.lastAutoTable.finalY+18);
+    }
+    const n = doc.getNumberOfPages();
+    for(let i=2;i<=n;i++){ doc.setPage(i); logo(W-ML-92, 18, 92); }
+    pdfFooterAll(doc, store+" - Laporan Tahunan "+Y.year);
+    doc.save("laporan-tahunan-"+Y.year+"-numpang-ngopi.pdf");
+    toast("PDF Laporan Tahunan diunduh.","ok");
+  }catch(err){ console.error(err); toast("Gagal membuat PDF Tahunan.","err"); }
+}
+
 function chg(cur, prev){ return prev>0 ? (cur-prev)/prev*100 : null; }
 
 function monthlyInsights(M){
