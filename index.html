@@ -5571,8 +5571,22 @@ function renderLabaRugi(M){
 </script>
 <!-- Screensaver Numpang Ngopi -->
 <style>
+#nnSaver>.kilau{position:absolute;z-index:0;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px #fff;animation:nnKilau 4s ease-in-out infinite;pointer-events:none;}
+#nnSaver>.jalan{position:absolute;top:14px;left:0;display:flex;white-space:nowrap;font-size:15px;opacity:.6;}
+#nnSaver>.jalan div{animation:nnJalan 40s linear infinite;}
+#nnSaver>.gerobak{position:absolute;left:0;bottom:10px;font-size:34px;animation:nnGerobak 16s linear infinite;}
+#nnSaver>.gerobak span{display:inline-block;transform:scaleX(-1);animation:nnGoyang .5s ease-in-out infinite alternate;}
+#nnSaver>.cincin{position:absolute;z-index:0;left:50%;top:50%;width:70vmin;height:70vmin;margin:-35vmin 0 0 -35vmin;border:1px dashed #fff;border-radius:50%;opacity:.15;animation:nnPutar 30s linear infinite;pointer-events:none;}
+@keyframes nnKilau{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:.8;transform:scale(1)}}
+@keyframes nnJalan{to{transform:translateX(-100%)}}
+@keyframes nnGerobak{from{transform:translateX(-80px)}to{transform:translateX(100vw)}}
+@keyframes nnGoyang{to{translate:0 -4px}}
+@keyframes nnPutar{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#nnSaver>.kilau,#nnSaver>.gerobak,#nnSaver>.cincin{display:none}}
+</style>
+<style>
 #nnSaver{overflow:hidden;background:radial-gradient(circle at 50% 40%,#262626,#000 70%);background-size:160% 160%;animation:nnBg 14s ease-in-out infinite alternate;}
-#nnSaver>:not(.biji):not(.garis){position:relative;z-index:1;}
+#nnSaver>:not(.biji):not(.garis):not(.kilau):not(.jalan):not(.gerobak):not(.cincin){position:relative;z-index:1;}
 #nnSaver .biji{position:absolute;bottom:-60px;border-radius:50%;background:#fff;opacity:.13;animation:nnNaik linear infinite;pointer-events:none;}
 #nnSaver .biji::after{content:"";position:absolute;left:45%;top:8%;width:10%;height:84%;border-radius:50%;background:#000;transform:rotate(12deg);}
 #nnSaver .cangkir{width:54px;height:54px;margin-top:-6px;}
@@ -5639,6 +5653,13 @@ function renderLabaRugi(M){
     el.appendChild(bj);
   }
   el.insertAdjacentHTML('beforeend','<div class="cangkir" aria-hidden="true"><b></b><b></b><b></b><span></span></div><div class="garis" aria-hidden="true"></div>');
+  for(var k=0;k<30;k++){
+    var bt=document.createElement('i'); bt.className='kilau';
+    bt.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*90+'%;animation-delay:-'+Math.random()*4+'s';
+    el.appendChild(bt);
+  }
+  var teks='#KopinyaBeneranKopi ☕ Numpang Ngopi Crb ☕ Sejak 2022 ☕ ';
+  el.insertAdjacentHTML('beforeend','<div class="jalan" aria-hidden="true"><div>'+teks.repeat(4)+'</div><div>'+teks.repeat(4)+'</div></div><div class="gerobak" aria-hidden="true"><span>🛒☕</span></div><div class="cincin" aria-hidden="true"></div>');
   tick(); setInterval(tick,1000); reset();
 })();
 </script>
