@@ -5571,6 +5571,28 @@ function renderLabaRugi(M){
 </script>
 <!-- Screensaver Numpang Ngopi -->
 <style>
+#nnSaver{overflow:hidden;background:radial-gradient(circle at 50% 40%,#262626,#000 70%);background-size:160% 160%;animation:nnBg 14s ease-in-out infinite alternate;}
+#nnSaver>:not(.biji):not(.garis){position:relative;z-index:1;}
+#nnSaver .biji{position:absolute;bottom:-60px;border-radius:50%;background:#fff;opacity:.13;animation:nnNaik linear infinite;pointer-events:none;}
+#nnSaver .biji::after{content:"";position:absolute;left:45%;top:8%;width:10%;height:84%;border-radius:50%;background:#000;transform:rotate(12deg);}
+#nnSaver .cangkir{width:54px;height:54px;margin-top:-6px;}
+#nnSaver .cangkir span{position:absolute;left:6px;bottom:0;width:36px;height:26px;border:3px solid #fff;border-radius:3px 3px 16px 16px;}
+#nnSaver .cangkir span::after{content:"";position:absolute;right:-13px;top:3px;width:8px;height:11px;border:3px solid #fff;border-left:0;border-radius:0 8px 8px 0;}
+#nnSaver .cangkir b{position:absolute;bottom:30px;width:3px;height:18px;border-radius:3px;background:#fff;opacity:0;animation:nnUap 2.4s ease-in-out infinite;}
+#nnSaver .cangkir b:nth-child(1){left:14px}#nnSaver .cangkir b:nth-child(2){left:23px;animation-delay:.7s}#nnSaver .cangkir b:nth-child(3){left:32px;animation-delay:1.4s}
+#nnSaver .garis{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#fff;transform-origin:left;animation:nnGaris 9s linear infinite;}
+#nnSlides section.on h2{animation:nnMasuk .9s cubic-bezier(.2,.8,.2,1) both;}
+#nnSlides section.on p{animation:nnMasuk .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:.25s;}
+#nnSlides section.on p:nth-of-type(2){animation-delay:.6s}#nnSlides section.on p:nth-of-type(3){animation-delay:.95s}#nnSlides section.on p:nth-of-type(n+4){animation-delay:1.3s}
+@keyframes nnBg{from{background-position:0 0}to{background-position:100% 100%}}
+@keyframes nnNaik{to{transform:translateY(-115vh) rotate(360deg)}}
+@keyframes nnUap{30%{opacity:.8}100%{opacity:0;transform:translate(6px,-22px)}}
+@keyframes nnMasuk{from{opacity:0;transform:translateY(28px);filter:blur(6px)}}
+@keyframes nnGaris{from{transform:scaleX(0)}}
+#nnSaver.off,#nnSaver.off *{animation-play-state:paused!important;}
+@media (prefers-reduced-motion:reduce){#nnSaver,#nnSaver *{animation:none!important}#nnSaver .biji{display:none}}
+</style>
+<style>
 #nnSlides{display:grid;width:min(90vw,720px);max-height:66vh;overflow:hidden;text-align:center;}
 #nnSlides section{grid-area:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transform:translateY(16px);transition:opacity .8s,transform .8s;}
 #nnSlides section.on{opacity:1;transform:none;}
@@ -5608,8 +5630,15 @@ function renderLabaRugi(M){
   el.addEventListener('keydown',hide);
   ['pointerdown','keydown','touchstart','scroll','mousemove'].forEach(function(n){ window.addEventListener(n,reset,{passive:true,capture:true}); });
   var sl=el.querySelectorAll('#nnSlides section'), n=0, lama=0;
-  function ganti(k){ sl[n].classList.remove('on'); n=k; sl[n].classList.add('on'); lama=0; }
+  function ganti(k){ sl[n].classList.remove('on'); n=k; sl[n].classList.add('on'); lama=0;
+    var g=el.querySelector('.garis'); if(g){ g.style.animation='none'; g.offsetWidth; g.style.animation=''; g.style.animationDuration=(n?9:5)+'s'; } }
   setInterval(function(){ if(el.classList.contains('off')){ if(n) ganti(0); return; } if(++lama >= (n?9:5)) ganti((n+1)%sl.length); },1000);
+  for(var i=0;i<22;i++){
+    var bj=document.createElement('i'), u=10+Math.random()*22;
+    bj.className='biji'; bj.style.cssText='left:'+Math.random()*100+'%;width:'+u+'px;height:'+u*1.4+'px;animation-duration:'+(9+Math.random()*12)+'s;animation-delay:-'+Math.random()*20+'s';
+    el.appendChild(bj);
+  }
+  el.insertAdjacentHTML('beforeend','<div class="cangkir" aria-hidden="true"><b></b><b></b><b></b><span></span></div><div class="garis" aria-hidden="true"></div>');
   tick(); setInterval(tick,1000); reset();
 })();
 </script>
