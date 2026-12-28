@@ -705,6 +705,14 @@ body.theme-dark #view-dashboard{
 #receiptArea .rc-logo img{max-width:200px !important;margin:0 auto;}
 @media print{#receiptArea .rc-logo img{max-width:100% !important;}}
 </style>
+<style>
+.navHead{font-size:11px;font-weight:700;opacity:.6;padding:12px 12px 4px;}
+.shareBox{position:relative;} .shareBox summary{list-style:none;cursor:pointer;}
+.shareBox>div{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;gap:4px;padding:6px;background:#fff;border:1px solid #ccc;border-radius:10px;white-space:nowrap;}
+#view-dashboard .kpi .sub,#view-dashboard .dPanel .hint{font-size:13px;color:#444;}
+body.theme-dark #view-dashboard .kpi .sub,body.theme-dark #view-dashboard .dPanel .hint{color:#ccc;}
+body.theme-dark .shareBox>div{background:#222;border-color:#444;}
+</style>
 </head>
 <body>
 
@@ -783,8 +791,8 @@ body.theme-dark #view-dashboard{
             <button class="dBtn" onclick="switchView('dapur')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Layar dapur</button>
             <button class="dBtn" onclick="switchView('piutang')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>Tagihan</button>
             <button class="dBtn" onclick="switchView('laporan')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>Laporan</button>
-            <button class="dBtn" onclick="quickPdfToday()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>PDF hari ini</button>
-            <button class="dBtn" onclick="shareRingkasanWA()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Kirim ringkasan WA</button>
+            <details class="shareBox"><summary class="dBtn">Bagikan ▾</summary><div><button class="dBtn" onclick="quickPdfToday()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>PDF hari ini</button>
+            <button class="dBtn" onclick="shareRingkasanWA()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Kirim ringkasan WA</button></div></details>
           </div>
         </div>
 
@@ -1549,6 +1557,8 @@ function enterApp(){
   const navGroup = document.getElementById("navGroup");
   navGroup.innerHTML = "";
   NAV_ITEMS.filter(n=>n.roles.includes(currentUser.role)).forEach(n=>{
+    const grp = ({pos:"Kasir", laporan:"Laporan", menu:"Menu & stok", users:"Pengaturan"})[n.id];
+    if(grp && (currentUser.role==="admin" || n.id==="pos")){ const h=document.createElement("div"); h.className="navHead"; h.textContent=grp; navGroup.appendChild(h); }
     const d = document.createElement("div");
     d.className = "navItem" + (n.id===currentView?" active":"");
     d.dataset.nav = n.id;
@@ -2431,8 +2441,12 @@ function renderDashboard(){
   const ySales = salesOn(ydKey);
   const yCount = allTrx.filter(t=>t.date===ydKey).length;
   const setTxt = (id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
+  const menitKini = new Date().getHours()*60 + new Date().getMinutes();
+  const sdJamIni = t => { const d=new Date(t.timestamp||0); return d.getHours()*60+d.getMinutes() <= menitKini; };
+  const ySalesJam = allTrx.filter(t=>t.date===ydKey && t.status!=="void" && isLunas(t) && sdJamIni(t)).reduce((a,t)=>a+(t.total||0),0);
   let trendTxt = "Belum ada pembanding kemarin", trendCls = "";
-  if(ySales>0){ const pct=Math.round((totalSales-ySales)/ySales*100); trendTxt=(pct>=0?"▲ ":"▼ ")+Math.abs(pct)+"% vs kemarin"; trendCls=pct>=0?"":"down"; }
+  if(totalSales===0){ trendTxt="Belum ada penjualan hari ini"; }
+  else if(ySalesJam>0){ const pct=Math.round((totalSales-ySalesJam)/ySalesJam*100); trendTxt=(pct>=0?"▲ ":"▼ ")+Math.abs(pct)+"% vs kemarin jam segini"; trendCls=pct>=0?"":"down"; }
   else if(totalSales>0){ trendTxt="▲ Kemarin belum ada penjualan"; }
   const tEl = document.getElementById("dashSalesTrend"); if(tEl){ tEl.textContent=trendTxt; tEl.className="trendPill "+trendCls; }
 
@@ -2451,7 +2465,7 @@ function renderDashboard(){
   // ---- CUP terjual (item minuman, transaksi tidak void) ----
   const cupQtyOf = list => list.reduce((s,t)=>s+(t.items||[]).reduce((a,i)=>a+(isCupItem(i)?i.qty:0),0),0);
   const cupToday = cupQtyOf(todayTrx);
-  const cupYesterday = cupQtyOf(allTrx.filter(t=>t.date===ydKey));
+  const cupYesterday = cupQtyOf(allTrx.filter(t=>t.date===ydKey && sdJamIni(t)));
   const cupWeek = cupQtyOf(allTrx.filter(t=>dayKeys.includes(t.date)));
   const monthKey = today.slice(0,7);
   const cupMonth = cupQtyOf(allTrx.filter(t=>(t.date||"").slice(0,7)===monthKey));
@@ -2464,7 +2478,7 @@ function renderDashboard(){
   setTxt("dashCup", fmtN(cupToday));
   setTxt("dashCupSub", cupToday>0 ? "dari "+fmtN(itemsToday)+" item terjual" : "Belum ada cup terjual");
   let cupTrend = "Belum ada pembanding kemarin", cupTrendCls = "";
-  if(cupYesterday>0){ const d=cupToday-cupYesterday; cupTrend=(d>=0?"▲ ":"▼ ")+Math.abs(d)+" cup vs kemarin ("+cupYesterday+")"; cupTrendCls=d>=0?"":"down"; }
+  if(cupYesterday>0){ const d=cupToday-cupYesterday; cupTrend=(d>=0?"▲ ":"▼ ")+Math.abs(d)+" cup vs kemarin jam segini ("+cupYesterday+")"; cupTrendCls=d>=0?"":"down"; }
   else if(cupToday>0){ cupTrend="▲ Kemarin belum ada cup"; }
   const cEl = document.getElementById("dashCupTrend"); if(cEl){ cEl.textContent=cupTrend; cEl.className="trendPill "+cupTrendCls; }
   // Cup vs minggu lalu: (a) hari ini vs hari yang sama minggu lalu, (b) minggu ini (Sen s/d hari ini) vs minggu lalu (rentang sama)
@@ -2474,15 +2488,16 @@ function renderDashboard(){
   const wkThis = Array.from({length:dowC+1},(_,i)=>dateOff(-dowC+i));
   const wkLast = wkThis.map((_,i)=>dateOff(-dowC-7+i));
   const cupWeekThis = cupQtyOf(allTrx.filter(t=>wkThis.includes(t.date)));
-  const cupWeekLast = cupQtyOf(allTrx.filter(t=>wkLast.includes(t.date)));
+  const cupWeekLast = cupQtyOf(allTrx.filter(t=>wkLast.includes(t.date) && (t.date!==wkLast[dowC] || sdJamIni(t))));
   const lwKey = dateOff(-7);
-  const cupLwDay = cupQtyOf(allTrx.filter(t=>t.date===lwKey));
+  const cupLwDay = cupQtyOf(allTrx.filter(t=>t.date===lwKey && sdJamIni(t)));
   const dayNm = k => new Date(k+"T00:00:00").toLocaleDateString("id-ID",{weekday:"long"});
   const dayShortNm = k => new Date(k+"T00:00:00").toLocaleDateString("id-ID",{weekday:"short"});
   const setPill = (id, cur, prev, label, emptyTxt) => {
     const el = document.getElementById(id); if(!el) return;
     let txt = emptyTxt, cls = "";
-    if(prev>0){ const d=cur-prev, pct=Math.round(d/prev*100); txt=(d>=0?"▲ ":"▼ ")+Math.abs(d)+" cup ("+(pct>=0?"+":"")+pct+"%) vs "+label+" ("+prev+")"; cls=d>=0?"":"down"; }
+    if(cur===0){ txt="Belum ada cup terjual"; }
+    else if(prev>0){ const d=cur-prev, pct=Math.round(d/prev*100); txt=(d>=0?"▲ ":"▼ ")+Math.abs(d)+" cup ("+(pct>=0?"+":"")+pct+"%) vs "+label+" ("+prev+")"; cls=d>=0?"":"down"; }
     else if(cur>0){ txt="▲ "+label+" belum ada cup"; }
     el.textContent = txt; el.className = "trendPill "+cls;
   };
